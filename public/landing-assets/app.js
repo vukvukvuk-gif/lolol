@@ -27,6 +27,10 @@ form.addEventListener('submit', async (event) => {
    body: JSON.stringify({ ...Object.fromEntries(new FormData(form)), source: 'landing-page' })
   });
   if (!response.ok) throw new Error('Request failed');
+  // Analytics must not interrupt a successfully delivered quote request.
+  try {
+   if (typeof window.fbq === 'function') window.fbq('track', 'Lead');
+  } catch { /* Continue to confirmation if tracking is unavailable. */ }
   form.reset();
   window.location.assign('/thank-you');
  } catch {
