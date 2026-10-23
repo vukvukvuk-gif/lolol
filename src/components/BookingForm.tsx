@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { CheckCircle2 } from 'lucide-react';
 
 export default function BookingForm() {
+    const submissionId = useRef<string>('');
     const formTopRef = useRef<HTMLDivElement>(null);
     const [isSuccess, setIsSuccess] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -29,6 +30,7 @@ export default function BookingForm() {
         e.preventDefault();
         if (!validateForm() || isSubmitting) return;
 
+        if (!submissionId.current) submissionId.current = crypto.randomUUID();
         setIsSubmitting(true);
         setErrorMessage('');
 
@@ -36,7 +38,7 @@ export default function BookingForm() {
             const response = await fetch('/api/send-email', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ firstName, lastName, email, phone, zipCode, source: 'main-website' }),
+                body: JSON.stringify({ firstName, lastName, email, phone, zipCode, source: 'main-website', submissionId: submissionId.current }),
             });
 
             if (!response.ok) {

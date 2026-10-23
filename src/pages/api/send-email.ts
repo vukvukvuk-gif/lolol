@@ -17,7 +17,23 @@ export const POST: APIRoute = async ({ request }) => {
     }
     const [firstName, lastName, email, phone, zipCode] = fields.map(key => (body[key] as string).trim());
     const source = requestSource(body.source, request.headers.get("referer"), request.url);
-    const text = `New cleaning request\nSource: ${source}\n\nName: ${firstName} ${lastName}\nEmail: ${email}\nPhone: ${phone}\nZIP code: ${zipCode}`;
+    let text = `New cleaning request\nSource: ${source}\n\nName: ${firstName} ${lastName}\nEmail: ${email}\nPhone: ${phone}\nZIP code: ${zipCode}`;
+    const crmToken = env("CRM_LEAD_TOKEN");
+    let crmSaved = false;
+    if (crmToken) {
+        const submissionId = typeof body.submissionId === "string" && /^[a-zA-Z0-9_-]{10,100}$/.test(body.submissionId) ? body.submissionId : crypto.randomUUID();
+        const lead = { externalId: submissionId, name: firstName + " " + lastName, email, phone, zip: zipCode, source: source === "Main website" ? "main-website" : "landing-page" };
+        for (let attempt = 0; attempt < 2 && !crmSaved; attempt++) {
+            try {
+                const crmResponse = await fetch("https://home-cleaning-crm.vercel.app/api/leads", {
+                    method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + crmToken },
+                    body: JSON.stringify(lead), signal: AbortSignal.timeout(5000),
+                });
+                crmSaved = crmResponse.ok;
+            } catch { /* Keep the original notification delivery available. */ }
+        }
+        text += crmSaved ? "\nCRM: saved" : "\nCRM: NOT SAVED — add this lead manually. Check the CRM connection key.";
+    }
     const token = env("TELEGRAM_BOT_TOKEN");
     const chatId = env("TELEGRAM_CHAT_ID");
     const resendKey = env("RESEND_API_KEY");
@@ -46,9 +62,9 @@ export const POST: APIRoute = async ({ request }) => {
             if (error) throw new Error("Email delivery failed");
         })());
     }
-    if (!deliveries.length) return reply(503, "Notifications are not configured");
+    if (!deliveries.length && !crmSaved) return reply(503, "Notifications are not configured");
     const results = await Promise.allSettled(deliveries);
     // A delivered email preserves the lead even if Telegram is temporarily unavailable.
-    return results.some(result => result.status === "fulfilled")
+    return crmSaved || results.some(result => result.status === "fulfilled")
         ? reply(200, "Success") : reply(502, "Unable to send request. Please try again or call us.");
 };
