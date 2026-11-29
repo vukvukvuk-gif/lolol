@@ -18,9 +18,10 @@ export const prerender = true;
     <main>
       <section class="confirmation" aria-labelledby="confirmation-title">
         <div class="film">
-          <video id="thank-you-film" src="/royal-crest/thank-you-video.mp4" poster="/royal-crest/logo.svg" width="1280" height="720" autoplay muted playsinline preload="auto" controls aria-label="Royal Crest Cleaning brand video">
+          <video id="thank-you-film" src="/royal-crest/thank-you-video.mp4" poster="/royal-crest/logo.svg" width="1280" height="720" autoplay playsinline preload="auto" aria-label="Royal Crest Cleaning brand video">
             Your browser does not support video playback.
           </video>
+          <button id="film-sound" class="film-sound" type="button" hidden aria-label="Mute video sound">Mute sound</button>
           <div id="film-fallback" class="film-fallback" hidden>
             <img src="/royal-crest/logo.svg" alt="Royal Crest Cleaning" width="600" height="303" />
           </div>
@@ -40,15 +41,56 @@ export const prerender = true;
     <script>
       const film = document.querySelector<HTMLVideoElement>("#thank-you-film");
       const fallback = document.querySelector<HTMLElement>("#film-fallback");
-      if (film && fallback) {
-        const showFallback = () => { film.hidden = true; fallback.hidden = false; };
+      const sound = document.querySelector<HTMLButtonElement>("#film-sound");
+      if (film && fallback && sound) {
+        let failed = false;
+        const updateSound = () => {
+          if (failed || film.ended) { sound.hidden = true; return; }
+          const label = film.muted || film.paused ? "Enable sound" : "Mute sound";
+          sound.textContent = label;
+          sound.setAttribute("aria-label", label);
+          sound.hidden = false;
+        };
+        const showFallback = () => {
+          failed = true;
+          film.hidden = true;
+          fallback.hidden = false;
+          sound.hidden = true;
+        };
         film.addEventListener("error", showFallback);
-        if (film.error) showFallback();
-        film.loop = false;
+        film.addEventListener("volumechange", updateSound);
+        film.addEventListener("playing", updateSound);
         film.addEventListener("ended", () => {
           film.pause();
-          film.controls = false;
+          sound.hidden = true;
         });
+        film.loop = false;
+        film.controls = false;
+        sound.addEventListener("click", () => {
+          if (film.ended || failed) return;
+          if (film.paused || film.muted) {
+            film.muted = false;
+            void film.play().catch(() => { film.muted = true; updateSound(); });
+          } else {
+            film.muted = true;
+          }
+          updateSound();
+        });
+        async function startFilm() {
+          if (!film || failed) return;
+          film.muted = false;
+          try {
+            await film.play();
+          } catch {
+            if (failed || film.ended) return;
+            // Browsers may disallow audible autoplay after navigation.
+            film.muted = true;
+            try { await film.play(); } catch { /* Sound button allows user-initiated playback. */ }
+          }
+          updateSound();
+        }
+        if (film.error) showFallback();
+        else void startFilm();
       }
     </script>
   </body>
@@ -57,10 +99,12 @@ export const prerender = true;
   :global(*) { box-sizing: border-box; }
   :global(body) { margin: 0; background: #f8f8f3; color: #102b49; font-family: Urbanist, Arial, sans-serif; }
   main { min-height: 100vh; min-height: 100svh; display: grid; place-items: center; padding: 12px; }
-  .confirmation { width: min(100%, 940px); width: min(100%, 940px, max(420px, calc((100svh - 235px) * 16 / 9))); background: white; border-radius: 16px; overflow: hidden; box-shadow: 0 14px 48px #102b4918; }
-  .film { position: relative; aspect-ratio: 16/9; max-height: 480px; max-height: min(480px, max(110px, calc(100svh - 235px))); overflow: hidden; background: #eaf1ef; }
-  .film video { display: block; width: 100%; height: 100%; object-fit: contain; }
-  .film video[hidden], .film-fallback[hidden] { display: none; }
+  .confirmation { width: min(100%, 853px); width: min(100%, 853px, max(240px, calc((100svh - 280px) * 1.7777778))); background: white; border-radius: 16px; overflow: hidden; box-shadow: 0 14px 48px #102b4918; }
+  .film { position: relative; width: 100%; aspect-ratio: 16/9; overflow: hidden; background: #eaf1ef; }
+  .film video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
+  .film video[hidden], .film-fallback[hidden], .film-sound[hidden] { display: none; }
+  .film-sound { position: absolute; z-index: 1; right: 10px; bottom: 10px; padding: 8px 12px; border: 1px solid #ffffff60; border-radius: 6px; background: #102b49d9; color: white; font: 600 12px Urbanist, Arial, sans-serif; cursor: pointer; }
+  .film-sound:focus-visible { outline: 2px solid white; outline-offset: 3px; }
   .film-fallback { height: 100%; display: grid; place-items: center; padding: 20px; }
   .film-fallback img { display: block; width: min(60%, 420px); max-height: 100%; object-fit: contain; }
   .message { max-width: 780px; margin: auto; padding: 16px 24px 18px; text-align: center; }
@@ -88,8 +132,7 @@ export const prerender = true;
   }
   @media (max-height: 500px) and (min-width: 481px) {
     main { padding: 6px; }
-    .confirmation { width: min(100%, 520px); }
-    .film { max-height: max(85px, calc(100svh - 190px)); }
+    .confirmation { width: min(100%, 520px); width: min(100%, 520px, max(240px, calc((100svh - 215px) * 1.7777778))); }
     .message { padding: 8px 12px; }
     .eyebrow { font-size: 10px; }
     .check { width: 22px; height: 22px; flex-basis: 22px; }
