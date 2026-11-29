@@ -12,7 +12,7 @@ interface Props {
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 const {
 	title,
-	description = "Home Cleaning & Co - Licensed, insured house cleaning in St. Petersburg, FL. Regular, deep, move-in/out, and Airbnb cleaning with fast online quotes.",
+	description = "Royal Crest Cleaning - Licensed, insured house cleaning in St. Petersburg, FL. Regular, deep, move-in/out, and Airbnb cleaning with fast online quotes.",
 	image = "/images/hero-clean-home.jpg",
 } = Astro.props;
 const absoluteImageURL = new URL(image, Astro.site).href;
@@ -23,13 +23,13 @@ const absoluteImageURL = new URL(image, Astro.site).href;
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<link rel="icon" type="image/png" href="/images/logo.png" />
+		<link rel="icon" type="image/svg+xml" href="/royal-crest/icon.svg" />
 		<meta name="generator" content={Astro.generator} />
 
 		<title>{title}</title>
 		<meta name="description" content={description} />
 		<link rel="canonical" href={canonicalURL.href} />
-		<meta name="theme-color" content="#059669" />
+		<meta name="theme-color" content="#102b49" />
 
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content={canonicalURL.href} />
@@ -37,7 +37,7 @@ const absoluteImageURL = new URL(image, Astro.site).href;
 		<meta property="og:description" content={description} />
 		<meta property="og:image" content={absoluteImageURL} />
 		<meta property="og:locale" content="en_US" />
-		<meta property="og:site_name" content="Home Cleaning & Co" />
+		<meta property="og:site_name" content="Royal Crest Cleaning" />
 
 		<meta name="twitter:card" content="summary_large_image" />
 		<meta name="twitter:title" content={title} />

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://homecleaningco.com/sitemap-index.xml
+Sitemap: https://royalcrestcleaning.com/sitemap-index.xml

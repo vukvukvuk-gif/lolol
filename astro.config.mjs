@@ -8,7 +8,7 @@ import sitemap from '@astrojs/sitemap';
 
 // https://astro.build/config
 export default defineConfig({
-  site: 'https://homecleaningco.com',
+  site: 'https://royalcrestcleaning.com',
   output: 'server',
   adapter: vercel(),
   integrations: [react(), sitemap()],

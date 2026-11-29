@@ -6,8 +6,8 @@ import "@fontsource/inter/700.css";
 import Analytics from "@vercel/analytics/astro";
 interface Props { title: string; description: string; }
 const {title, description} = Astro.props;
-const canonical = new URL(Astro.url.pathname, "https://www.homecleaningco.com");
-const preview = process.env.VERCEL_ENV !== "production" || Astro.url.hostname === "dev.homecleaningco.com";
+const canonical = new URL(Astro.url.pathname, "https://royalcrestcleaning.com");
+const preview = process.env.VERCEL_ENV !== "production" || Astro.url.hostname === "dev.royalcrestcleaning.com";
 ---
 <!doctype html>
 <html lang="en">
@@ -25,7 +25,7 @@ const preview = process.env.VERCEL_ENV !== "production" || Astro.url.hostname ==
 <meta property="og:description" content={description} />
 <meta property="og:site_name" content="Royal Crest Cleaning" />
 <meta property="og:url" content={canonical.href} />
-<meta property="og:image" content="https://www.homecleaningco.com/images/hero-clean-home.jpg" />
+<meta property="og:image" content="https://royalcrestcleaning.com/images/hero-clean-home.jpg" />
 <meta name="geo.region" content="US-FL" />
 <meta name="geo.placename" content="St. Petersburg" />
 <link rel="stylesheet" href="/royal-crest/site.css" />

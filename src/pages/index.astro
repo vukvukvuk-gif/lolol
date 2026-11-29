@@ -10,7 +10,7 @@ const services = [
   {name:"Post-construction cleaning",description:"Remove dust and residue after a renovation or build.",type:"commercial"},
 ];
 const reviews = [
-  {name:"Marie C",quote:"I've had a pleasant experience with Home Cleaning & Co so far, they always do a great job making my house super clean. Taylor is super sweet and always does a great detailed job!"},
+  {name:"Marie C",quote:"Taylor is super sweet and always does a great detailed job!"},
   {name:"Howard Ritchie",quote:"My condo looks amazing every time Gordana is here. She’s very trustworthy and is a Happy Smart Person."},
   {name:"Joseph Acquafredda",quote:"Great customer service they go above and beyond to do a good job. Save yourself a headache and get it done right!"},
 ];
@@ -22,7 +22,7 @@ const faq = [
   ["What if I am not satisfied?","Let us know within 24 hours and we will return to re-clean the specific areas you mention."],
   ["How can I reschedule?","Contact us as soon as possible so we can arrange a new time."],
 ];
-const schema = {"@context":"https://schema.org","@type":"LocalBusiness","@id":"https://www.homecleaningco.com/#business",name:"Royal Crest Cleaning",url:"https://www.homecleaningco.com/",image:"https://www.homecleaningco.com/images/hero-clean-home.jpg",telephone:"+17272806338",email:"support@royalcrestcleaning.com",address:{"@type":"PostalAddress",addressLocality:"St. Petersburg",addressRegion:"FL",addressCountry:"US"},areaServed:serviceAreas.map(a=>({"@type":"City",name:a.name})),openingHours:"Mo-Su 07:00-20:00",hasOfferCatalog:{"@type":"OfferCatalog",name:"Cleaning services",itemListElement:services.map(s=>({"@type":"Offer",itemOffered:{"@type":"Service",name:s.name,description:s.description}}))}};
+const schema = {"@context":"https://schema.org","@type":"LocalBusiness","@id":"https://royalcrestcleaning.com/#business",name:"Royal Crest Cleaning",url:"https://royalcrestcleaning.com/",image:"https://royalcrestcleaning.com/images/hero-clean-home.jpg",telephone:"+17272806338",email:"support@royalcrestcleaning.com",address:{"@type":"PostalAddress",addressLocality:"St. Petersburg",addressRegion:"FL",addressCountry:"US"},areaServed:serviceAreas.map(a=>({"@type":"City",name:a.name})),openingHours:"Mo-Su 07:00-20:00",hasOfferCatalog:{"@type":"OfferCatalog",name:"Cleaning services",itemListElement:services.map(s=>({"@type":"Offer",itemOffered:{"@type":"Service",name:s.name,description:s.description}}))}};
 ---
 <RoyalLayout title="Royal Crest Cleaning | Home & Commercial Cleaning in St. Petersburg, FL" description="Locally owned residential and commercial cleaning in St. Petersburg and Pinellas County. Request a free, personalized quote from Royal Crest Cleaning.">
  <Fragment slot="head"><script type="application/ld+json" set:html={JSON.stringify(schema)} /></Fragment>

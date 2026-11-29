@@ -73,7 +73,7 @@ export const POST: APIRoute = async ({ request }) => {
     if (resendKey) {
         deliveries.push((async () => {
             const { error } = await new Resend(resendKey).emails.send({
-                from: env("RESEND_FROM_EMAIL") || "Home Cleaning & Co <onboarding@resend.dev>",
+                from: env("RESEND_FROM_EMAIL") || "Royal Crest Cleaning <onboarding@resend.dev>",
                 to: [env("LEAD_NOTIFICATION_EMAIL") || "support@royalcrestcleaning.com"],
                 subject: `New cleaning request — ${source}`,
                 text,
