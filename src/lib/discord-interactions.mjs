@@ -1,4 +1,5 @@
 import { createPublicKey, verify } from 'node:crypto';
+import { createCustomerCard } from './discord-customer.mjs';
 
 const snowflake = value => typeof value === 'string' && /^\d{17,20}$/.test(value);
 const keyPattern = /^[0-9a-f]{64}$/i;
@@ -75,6 +76,15 @@ export async function handleDiscordInteraction(request, config, fetcher = fetch,
         const status = embed.fields.find(f => f.name === 'Lead Status');
         if (status.value.startsWith('Resolved')) return privateReply('This lead has already been resolved.');
         status.value = 'Resolved — followed up\nBy <@' + i.member.user.id + '> • <t:' + Math.floor(now / 1000) + ':f>';
+        if (config.DISCORD_CUSTOMERS_CHANNEL_ID) {
+            try {
+                const card = await createCustomerCard({ config, embed: msg.embeds[leadIndex], interaction: i, now, fetcher });
+                status.value += '\n[View customer card](https://discord.com/channels/' + i.guild_id + '/' + card.channelId + '/' + card.id + ')';
+            } catch {
+                // Do not mark the lead resolved when card creation is unconfirmed.
+                return privateReply('Customer card creation could not be confirmed. Check #customers before retrying. The lead remains open.');
+            }
+        }
         embed.color = 0x248046;
         return reply({ type: 7, data: { embeds, components: leadActions(true), allowed_mentions: { parse: [] } } });
     }
