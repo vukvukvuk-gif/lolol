@@ -26,3 +26,36 @@ html{scroll-padding-top:125px}
 @media(max-width:1000px){.nav-wrap{gap:24px;padding:12px 24px}.nav-wrap nav{gap:22px}.nav-wrap .phone{font-size:18px;padding:14px 16px}}
 @media(max-width:760px){html{scroll-padding-top:102px}.nav-wrap{min-height:96px;padding:10px 18px;gap:12px}.nav-wrap .brand{flex-basis:92px}.nav-wrap .brand img{width:92px;height:76px}.nav-wrap .phone{font-size:16px;padding:12px 14px;margin-left:0;gap:8px}.nav-wrap .phone svg{display:none}.menu-toggle{order:3;border-color:#8ed7c449;border-radius:9px;padding:11px;color:#e0e9e5}.nav-wrap nav{border-top:1px solid #ffffff14;padding:10px 0 0;gap:26px}.nav-wrap nav a{font-size:16px}.nav-wrap .brand{margin-right:auto}}
 @media(max-width:390px){.nav-wrap{padding:8px 12px;gap:8px}.nav-wrap .brand{flex-basis:76px}.nav-wrap .brand img{width:76px;height:68px}.nav-wrap .phone{font-size:14px;padding:11px 10px}.menu-toggle{font-size:12px;padding:10px 8px}}
+
+/* Royal Crest landing branding: preserve the existing campaign layout. */
+:root{--royal-navy:#102b49;--royal-teal:#226b70;--royal-sea:#83b6b8;--royal-ivory:#f8f8f3;--green:var(--royal-teal);--dark-green:var(--royal-navy);--ink:#1f3547;--mist:#eaf1ef}
+header{background:#fff;color:var(--royal-navy);border-bottom:1px solid #dce3e2;box-shadow:0 5px 24px #102b4912}
+.nav-wrap .brand{flex-basis:190px;padding:0;background:transparent}
+.nav-wrap .brand img{width:190px;height:96px;object-fit:contain}
+.nav-wrap .phone{color:var(--royal-navy);background:#eaf1ef;border-color:#83b6b866}
+.nav-wrap .phone svg{color:var(--royal-teal)}
+.nav-wrap .phone:hover{background:#dceae8;border-color:var(--royal-teal)}
+.hero{background:linear-gradient(#102b49b8,#102b49c7),url('/landing-assets/hero-clean-home.jpg') center 55%/cover}
+.hero h2,.hero-trust span{color:#b8e1e1}
+input:focus{outline-color:#b8e1e1}
+#quote-form input:focus,#quote-form input:focus-visible{border-bottom-color:#b8e1e1}
+.cta{background:var(--royal-teal);box-shadow:0 3px 0 #102b49}
+.cta:hover{background:var(--royal-navy)}
+.hero .cta{background:#b8e1e1;color:var(--royal-navy);box-shadow:0 3px 0 #83b6b8}
+.hero .cta:hover{background:#d0eaea}
+.cta:disabled{opacity:.7;cursor:wait;transform:none}
+.reviews h2,.contact h2,.faq h2{color:var(--royal-navy)}
+.reviews .eyebrow{color:var(--royal-teal)}
+.review{border-color:#dce3e2}
+.review-areas{color:#52636b}
+.contact a{color:var(--royal-teal)}
+.faq{background:var(--royal-ivory)}
+details{border-bottom-color:#dce3e2}
+footer{background:var(--royal-navy);color:#fff}
+.footer-grid .brand{background:#fff;padding:8px 10px;border-radius:4px;width:190px;max-width:100%}
+.footer-grid .brand img{width:100%;height:auto}
+.copyright{border-top-color:#ffffff38;color:#d0e1e5}
+:focus-visible{outline-color:var(--royal-teal)}
+.hero :focus-visible,footer :focus-visible{outline-color:#b8e1e1}
+@media(max-width:760px){.nav-wrap .brand{flex-basis:142px}.nav-wrap .brand img{width:142px;height:72px}}
+@media(max-width:390px){.nav-wrap .brand{flex-basis:119px}.nav-wrap .brand img{width:119px;height:60px}}
