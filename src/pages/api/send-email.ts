@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { Resend } from "resend";
 import { requestSource } from "../../lib/request-source.mjs";
 import { sendDiscordLead } from "../../lib/discord-lead.mjs";
+import { actionsEnabled } from "../../lib/discord-interactions.mjs";
 
 export const prerender = false;
 const env = (key: string) => process.env[key] || import.meta.env[key];
@@ -46,6 +47,7 @@ export const POST: APIRoute = async ({ request }) => {
         deliveries.push(sendDiscordLead({
             token: discordToken,
             channelId: discordChannelId,
+            buttons: actionsEnabled(process.env),
             lead: { name: firstName + " " + lastName, phone, email, zip: zipCode, source, reference: submissionId, crmConfigured: Boolean(crmToken), crmSaved },
         }).catch(() => {
             // Do not log customer data, credentials or Discord response bodies.
