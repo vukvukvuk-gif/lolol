@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { Resend } from "resend";
 import { requestSource } from "../../lib/request-source.mjs";
+import { sendDiscordLead } from "../../lib/discord-lead.mjs";
 
 export const prerender = false;
 const env = (key: string) => process.env[key] || import.meta.env[key];
@@ -18,10 +19,10 @@ export const POST: APIRoute = async ({ request }) => {
     const [firstName, lastName, email, phone, zipCode] = fields.map(key => (body[key] as string).trim());
     const source = requestSource(body.source, request.headers.get("referer"), request.url);
     let text = `New cleaning request\nSource: ${source}\n\nName: ${firstName} ${lastName}\nEmail: ${email}\nPhone: ${phone}\nZIP code: ${zipCode}`;
+    const submissionId = typeof body.submissionId === "string" && /^[a-zA-Z0-9_-]{10,100}$/.test(body.submissionId) ? body.submissionId : crypto.randomUUID();
     const crmToken = env("CRM_LEAD_TOKEN");
     let crmSaved = false;
     if (crmToken) {
-        const submissionId = typeof body.submissionId === "string" && /^[a-zA-Z0-9_-]{10,100}$/.test(body.submissionId) ? body.submissionId : crypto.randomUUID();
         const lead = { externalId: submissionId, name: firstName + " " + lastName, email, phone, zip: zipCode, source: source === "Main website" ? "main-website" : "landing-page" };
         for (let attempt = 0; attempt < 2 && !crmSaved; attempt++) {
             try {
@@ -38,6 +39,22 @@ export const POST: APIRoute = async ({ request }) => {
     const chatId = env("TELEGRAM_CHAT_ID");
     const resendKey = env("RESEND_API_KEY");
     const deliveries: Promise<void>[] = [];
+    // Discord credentials are server-only. Never expose them in the quote form.
+    const discordToken = process.env.DISCORD_BOT_TOKEN;
+    const discordChannelId = process.env.DISCORD_CHANNEL_ID;
+    if (discordToken && discordChannelId) {
+        deliveries.push(sendDiscordLead({
+            token: discordToken,
+            channelId: discordChannelId,
+            lead: { name: firstName + " " + lastName, phone, email, zip: zipCode, source, reference: submissionId, crmConfigured: Boolean(crmToken), crmSaved },
+        }).catch(() => {
+            // Do not log customer data, credentials or Discord response bodies.
+            console.warn("Discord lead notification failed");
+            throw new Error("Discord notification delivery failed");
+        }));
+    } else if (discordToken || discordChannelId) {
+        console.warn("Discord lead notification configuration incomplete");
+    }
 
     if (token && chatId) {
         deliveries.push((async () => {
@@ -64,7 +81,7 @@ export const POST: APIRoute = async ({ request }) => {
     }
     if (!deliveries.length && !crmSaved) return reply(503, "Notifications are not configured");
     const results = await Promise.allSettled(deliveries);
-    // A delivered email preserves the lead even if Telegram is temporarily unavailable.
+    // A saved CRM record or any successful notification preserves the lead.
     return crmSaved || results.some(result => result.status === "fulfilled")
         ? reply(200, "Success") : reply(502, "Unable to send request. Please try again or call us.");
 };
