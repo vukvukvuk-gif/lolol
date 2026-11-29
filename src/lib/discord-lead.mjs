@@ -1,10 +1,13 @@
+import { leadActions } from './discord-interactions.mjs';
+
 /** @param {{name:string, phone:string, email:string, zip:string, source:string, reference:string, crmConfigured:boolean, crmSaved:boolean}} lead */
-export function buildDiscordLead(lead) {
+export function buildDiscordLead(lead, buttons = false) {
     const field = (name, value, inline = true) => ({ name, value: value || 'Not provided', inline });
     const landing = lead.source === 'Landing page';
     const main = lead.source === 'Main website';
     return {
         allowed_mentions: { parse: [] },
+        ...(buttons ? { components: leadActions() } : {}),
         embeds: [{
             author: { name: 'Royal Crest Cleaning' },
             title: 'New Website Quote Request',
@@ -26,13 +29,13 @@ export function buildDiscordLead(lead) {
     };
 }
 
-/** @param {{token:string, channelId:string, lead:Parameters<typeof buildDiscordLead>[0], fetcher?:typeof fetch}} options */
-export async function sendDiscordLead({ token, channelId, lead, fetcher = fetch }) {
+/** @param {{token:string, channelId:string, lead:Parameters<typeof buildDiscordLead>[0], fetcher?:typeof fetch, buttons?:boolean}} options */
+export async function sendDiscordLead({ token, channelId, lead, fetcher = fetch, buttons = false }) {
     if (!token || !/^\d{17,20}$/.test(channelId)) throw new Error('Invalid Discord configuration');
     const response = await fetcher(`https://discord.com/api/v10/channels/${channelId}/messages`, {
         method: 'POST',
         headers: { Authorization: `Bot ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildDiscordLead(lead)),
+        body: JSON.stringify(buildDiscordLead(lead, buttons)),
         signal: AbortSignal.timeout(10000),
     });
     if (!response.ok) throw new Error(`Discord delivery failed (${response.status})`);
