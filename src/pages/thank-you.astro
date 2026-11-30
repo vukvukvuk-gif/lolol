@@ -1,4 +1,8 @@
 ---
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/500.css";
+import "@fontsource/inter/600.css";
+import "@fontsource/inter/700.css";
 export const prerender = true;
 ---
 <!doctype html>
@@ -8,11 +12,8 @@ export const prerender = true;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, follow" />
     <title>Request Received | Royal Crest Cleaning</title>
-    <link rel="icon" type="image/svg+xml" href="/royal-crest/icon.svg" />
-    <meta name="theme-color" content="#102b49" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="icon" type="image/svg+xml" href="/royal-crest/brand/crest-refined.svg" />
+    <meta name="theme-color" content="#226b70" />
   </head>
   <body>
     <main>
@@ -23,7 +24,7 @@ export const prerender = true;
           </video>
           <button id="film-sound" class="film-sound" type="button" hidden aria-label="Mute video sound">Mute sound</button>
           <div id="film-fallback" class="film-fallback" hidden>
-            <img src="/royal-crest/logo.svg" alt="Royal Crest Cleaning" width="600" height="303" />
+            <img src="/royal-crest/brand/logo-refined.svg" alt="Royal Crest Cleaning" width="600" height="303" />
           </div>
         </div>
         <div class="message">
@@ -97,27 +98,28 @@ export const prerender = true;
 </html>
 <style>
   :global(*) { box-sizing: border-box; }
-  :global(body) { margin: 0; background: #f8f8f3; color: #102b49; font-family: Urbanist, Arial, sans-serif; }
-  main { min-height: 100vh; min-height: 100svh; display: grid; place-items: center; padding: 12px; }
-  .confirmation { width: min(100%, 853px); width: min(100%, 853px, max(240px, calc((100svh - 280px) * 1.7777778))); background: white; border-radius: 16px; overflow: hidden; box-shadow: 0 14px 48px #102b4918; }
+  :global(body) { margin: 0; background: #e8f3ef; color: #102b49; font-family: Inter, Arial, sans-serif; }
+  main { min-height: 100vh; min-height: 100svh; display: grid; place-items: center; padding: 12px; position: relative; isolation: isolate; }
+  main::before { content: ""; position: absolute; inset: 0; background: url("/royal-crest/brand/wing-texture-teal.svg") right bottom / min(100vw, 1100px) auto no-repeat; opacity: .14; z-index: -1; pointer-events: none; }
+  .confirmation { width: min(100%, 853px); width: min(100%, 853px, max(240px, calc((100svh - 280px) * 1.7777778))); background: white; border-radius: 13px; overflow: hidden; box-shadow: 0 14px 48px #18565b24; }
   .film { position: relative; width: 100%; aspect-ratio: 16/9; overflow: hidden; background: #08131b; }
   .film video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
   .film video[hidden], .film-fallback[hidden], .film-sound[hidden] { display: none; }
-  .film-sound { position: absolute; z-index: 1; right: 10px; bottom: 10px; padding: 8px 12px; border: 1px solid #ffffff60; border-radius: 6px; background: #102b49d9; color: white; font: 600 12px Urbanist, Arial, sans-serif; cursor: pointer; }
+  .film-sound { position: absolute; z-index: 1; right: 10px; bottom: 10px; padding: 8px 12px; border: 1px solid #ffffff60; border-radius: 6px; background: #18565be6; color: white; font: 600 12px Inter, Arial, sans-serif; cursor: pointer; }
   .film-sound:focus-visible { outline: 2px solid white; outline-offset: 3px; }
-  .film-fallback { height: 100%; display: grid; place-items: center; padding: 20px; background: #eaf1ef; }
+  .film-fallback { height: 100%; display: grid; place-items: center; padding: 20px; background: #e8f3ef; }
   .film-fallback img { display: block; width: min(60%, 420px); max-height: 100%; object-fit: contain; }
   .message { max-width: 780px; margin: auto; padding: 16px 24px 18px; text-align: center; }
-  .eyebrow { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 1.4px; color: #226b70; font-weight: 800; }
-  .check { width: 29px; height: 29px; flex: 0 0 29px; display: grid; place-items: center; background: #eaf1ef; border-radius: 50%; }
+  .eyebrow { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 1.4px; color: #226b70; font-weight: 700; }
+  .check { width: 29px; height: 29px; flex: 0 0 29px; display: grid; place-items: center; background: #e8f3ef; border-radius: 50%; }
   .check svg { width: 22px; height: 22px; }
-  h1 { font-size: clamp(24px, 3.3vw, 36px); line-height: 1.12; letter-spacing: -.55px; margin: 8px 0; }
+  h1 { font-size: clamp(23px, 3.1vw, 34px); line-height: 1.12; font-weight: 600; letter-spacing: -.045em; margin: 8px 0; }
   .intro { font-size: clamp(14px, 1.55vw, 16px); line-height: 1.45; color: #52636b; margin: 0 auto 13px; max-width: 600px; }
   .intro strong { color: #102b49; font-weight: 700; }
   .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-  .button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 19px; border: 1px solid #102b49; border-radius: 7px; background: #102b49; color: white; text-decoration: none; font-size: 15px; line-height: 1.2; font-weight: 700; }
-  .button:hover { background: #226b70; border-color: #226b70; }
-  .phone { color: #102b49; background: #eaf1ef; border-color: #b8d1d1; white-space: nowrap; }
+  .button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 19px; border: 1px solid #226b70; border-radius: 7px; background: #226b70; color: white; text-decoration: none; font-size: 15px; line-height: 1.2; font-weight: 700; }
+  .button:hover { background: #18565b; border-color: #18565b; }
+  .phone { color: #102b49; background: #e8f3ef; border-color: #b8d1d1; white-space: nowrap; }
   .phone:hover { color: #102b49; background: #dceae8; }
   .phone svg { width: 17px; height: 17px; flex-shrink: 0; }
   .hours { font-size: 12px; line-height: 1.4; color: #52636b; margin: 9px 0 0; }

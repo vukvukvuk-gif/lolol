@@ -15,3 +15,7 @@ Review content is transcribed from owner-supplied screenshots; excerpts are mark
 ## Teal-first refinement
 
 The homepage uses teal as the primary surface and navy for typography and secondary accents. Section-flow.svg is a full-width wave transition; wing-texture.svg and wing-texture-teal.svg create coordinated light and dark motifs. The header uses logo-refined.svg, the footer uses crest-refined.svg. These are smoothed derivatives of the existing raster-traced vector, not master artwork. The unmodified original files remain available. For final brand fidelity, replace the traced assets with the original high-resolution transparent PNG or clean designer vector. Reviews cycle every 14 seconds only while visible, with pause, keyboard, swipe and reduced-motion support. No third-party carousel dependency.
+
+## Landing and confirmation consistency
+
+The campaign landing page uses the same teal-first palette, refined emblem, Inter typography, wing texture, wave transition and review carousel as the homepage. The existing promotional offer, exact form markup, Meta Pixel and submission script remain intact. Its review data combines the seven owner-supplied testimonials and existing landing testimonials, deduplicated by name. Rating values and date are currently mirrored between homepage and landing page; update both until the data is centralized. The thank-you page retains the exact playback script and original video, compact viewport-aware sizing and no banner. Its pale teal background and teal CTA now match the homepage. No production settings changed.
