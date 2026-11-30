@@ -1,52 +1,66 @@
-// Royal Crest Coastal Flow: one shared scroll phase for existing background motifs.
-// No new DOM elements, no foreground animations, no continuous idle animation.
+// Scroll-linked background parallax only. No DOM layout changes or idle loop.
 const host=document.body;
 const home=document.querySelector('.crest-home');
 const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
 if(home && host.classList.contains('home-theme')){
-  let frame=0, running=false, x=0, y=0, targetX=0, targetY=0, lastTime=0;
-  const getTarget=()=>{
-    const unit=Math.max(window.innerHeight,540);
-    const phase=Math.max(0,window.scrollY)/unit;
+  const layers=Array.from(document.querySelectorAll('.crest-home :is(.home-hero,.home-about,.home-reviews,.home-faq,.home-close),.site-footer')).map(el=>({el,x:0,y:0,tx:0,ty:0,near:false,initialized:false}));
+  let frame=0,running=false,lastTime=0,dirty=true;
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const measure=()=>{
+    const vh=Math.max(1,window.innerHeight);
     const mobile=window.innerWidth<=760;
-    // Gentle, bounded, coordinated movement. At the top the original motif placement is exact.
-    targetX=(mobile?24:48)*Math.sin(phase*.95);
-    targetY=(mobile?14:29)*Math.sin(phase*.68);
+    const sx=mobile?65:120,sy=mobile?72:135;
+    const scroll=Math.max(0,window.scrollY);
+    const phase=scroll/Math.max(vh,540);
+    for(const l of layers){
+      const rect=l.el.getBoundingClientRect();
+      l.near=rect.bottom>-vh*.25&&rect.top<vh*1.25;
+      if(!l.near){l.initialized=false;continue;}
+      const progress=clamp((vh-rect.top)/(vh+rect.height),0,1);
+      // Background travels with the scroll but more slowly than the page.
+      // Shared horizontal phase keeps the motifs visually coordinated.
+      l.tx=sx*Math.sin(phase*.85);
+      l.ty=sy*(progress*2-1);
+      if(scroll===0&&l.el.matches('.home-hero')){l.tx=0;l.ty=0;}
+      if(!l.initialized){l.x=l.tx;l.y=l.ty;l.initialized=true;}
+    }
   };
-  const paint=()=>{
-    host.style.setProperty('--crest-flow-x',x.toFixed(2)+'px');
-    host.style.setProperty('--crest-flow-y',y.toFixed(2)+'px');
+  const paint=(l)=>{
+    l.el.style.setProperty('--crest-flow-x',l.x.toFixed(2)+'px');
+    l.el.style.setProperty('--crest-flow-y',l.y.toFixed(2)+'px');
   };
   const tick=(time)=>{
     frame=0;
     if(!running||preference.matches||document.hidden)return;
+    if(dirty){dirty=false;measure();}
     const dt=lastTime?Math.min(50,time-lastTime):16.67;
     lastTime=time;
-    const blend=1-Math.exp(-dt/145);
-    x+=(targetX-x)*blend;
-    y+=(targetY-y)*blend;
-    if(Math.abs(targetX-x)<.08&&Math.abs(targetY-y)<.08){
-      x=targetX;y=targetY;paint();lastTime=0;return;
+    const blend=1-Math.exp(-dt/110);
+    let moving=false;
+    for(const l of layers){
+      if(!l.near)continue;
+      l.x+=(l.tx-l.x)*blend;l.y+=(l.ty-l.y)*blend;
+      if(Math.abs(l.tx-l.x)<.1&&Math.abs(l.ty-l.y)<.1){l.x=l.tx;l.y=l.ty;}else moving=true;
+      paint(l);
     }
-    paint();
-    frame=window.requestAnimationFrame(tick);
+    if(moving)frame=window.requestAnimationFrame(tick);else lastTime=0;
   };
   const schedule=()=>{
     if(!running||preference.matches||document.hidden)return;
-    getTarget();
+    dirty=true;
     if(!frame){lastTime=0;frame=window.requestAnimationFrame(tick);}
   };
   const stop=()=>{
     running=false;
     if(frame)window.cancelAnimationFrame(frame);
-    frame=0;lastTime=0;x=0;y=0;targetX=0;targetY=0;
+    frame=0;lastTime=0;
     host.classList.remove('crest-flow-enabled');
-    host.style.removeProperty('--crest-flow-x');
-    host.style.removeProperty('--crest-flow-y');
+    for(const l of layers){l.initialized=false;l.el.style.removeProperty('--crest-flow-x');l.el.style.removeProperty('--crest-flow-y');}
   };
   const start=()=>{
     if(preference.matches||document.hidden)return;
-    running=true;getTarget();x=targetX;y=targetY;paint();
+    running=true;measure();
+    for(const l of layers){if(l.near)paint(l);}
     host.classList.add('crest-flow-enabled');
   };
   window.addEventListener('scroll',schedule,{passive:true});

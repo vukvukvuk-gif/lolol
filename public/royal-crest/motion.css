@@ -1,24 +1,29 @@
-/* Royal Crest Coastal Flow — background-only progressive enhancement.
-   Existing colors, photos, section edges, white surfaces and foreground remain untouched.
-   Only the existing decorative ::before texture layers move, together, as the visitor scrolls. */
-@media (prefers-reduced-motion: no-preference) {
-  .home-theme.crest-flow-enabled .crest-home .home-hero::before,
-  .home-theme.crest-flow-enabled .crest-home .home-about::before,
-  .home-theme.crest-flow-enabled .crest-home .home-reviews::before,
-  .home-theme.crest-flow-enabled .crest-home .home-faq::before,
-  .home-theme.crest-flow-enabled .crest-home .home-close::before,
+/* Coastal Flow v3. Only existing decorative background layers are affected.
+   Larger texture strokes and viewport-relative parallax make motion perceptible.
+   Base gradients, white sections, section edges, photos and foreground stay intact. */
+@media (prefers-reduced-motion:no-preference) {
+  .home-theme.crest-flow-enabled .crest-home :is(.home-hero,.home-about,.home-reviews,.home-faq,.home-close)::before,
   .home-theme.crest-flow-enabled .site-footer::before {
+    inset:-160px;
+    background-position:right 160px bottom 160px;
     transform:translate3d(var(--crest-flow-x,0px),var(--crest-flow-y,0px),0);
     pointer-events:none;
+    will-change:transform;
+  }
+  .home-theme.crest-flow-enabled .crest-home :is(.home-hero,.home-reviews,.home-close)::before {
+    background-image:url('/royal-crest/brand/wing-flow-light.svg');
+    opacity:.38;
+  }
+  .home-theme.crest-flow-enabled .crest-home :is(.home-about,.home-faq)::before,
+  .home-theme.crest-flow-enabled .site-footer::before {
+    background-image:url('/royal-crest/brand/wing-flow-teal.svg');
+    opacity:.24;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .home-theme.crest-flow-enabled .crest-home .home-hero::before,
-  .home-theme.crest-flow-enabled .crest-home .home-about::before,
-  .home-theme.crest-flow-enabled .crest-home .home-reviews::before,
-  .home-theme.crest-flow-enabled .crest-home .home-faq::before,
-  .home-theme.crest-flow-enabled .crest-home .home-close::before,
+@media (max-width:760px) and (prefers-reduced-motion:no-preference) {
+  .home-theme.crest-flow-enabled .crest-home :is(.home-hero,.home-about,.home-reviews,.home-faq,.home-close)::before,
   .home-theme.crest-flow-enabled .site-footer::before {
-    transform:none;
+    background-size: max(112vw,650px) auto;
   }
+  .home-theme.crest-flow-enabled .crest-home :is(.home-hero,.home-reviews,.home-close)::before {opacity:.32}
 }
