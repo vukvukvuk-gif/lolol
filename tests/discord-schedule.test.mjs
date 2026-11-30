@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {localStart,buildJob,buildAgenda,handleScheduleInteraction,handleScheduleAdmin} from '../src/lib/discord-schedule.mjs';
+import {localStart,buildJob,buildAgenda,handleScheduleInteraction,handleScheduleAdmin,handleScheduleCron,visitKey,editVisitPatch} from '../src/lib/discord-schedule.mjs';
 const id='123456789012345678',now=Date.parse('2026-11-29T12:00:00Z');
 const config={DISCORD_SCHEDULING_ENABLED:'true',DISCORD_SCHEDULE_CHANNEL_ID:id,DISCORD_BOT_TOKEN:'fake',GOOGLE_CALENDAR_ID:'fake',GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON:'{}'};
 test('Eastern daylight saving conversion and invalid dates',()=>{
@@ -74,4 +74,30 @@ test('admin reports sanitized provider failure stages without leaking credential
  }
  const r=await handleScheduleAdmin(req(),{...c,GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON:'{broken'},noFetch,now);
  assert.equal((await r.json()).stage,'GOOGLE_CREDENTIALS_INVALID_JSON');
+});
+
+const visit={id:'google_instance_123',etag:'"rev1"',summary:'Test Cleaning',start:{dateTime:'2026-12-02T14:00:00Z'},end:{dateTime:'2026-12-02T16:00:00Z'},recurringEventId:'master',description:'Preserve notes',extendedProperties:{private:{rccFrequency:'weekly',other:'keep'}}};
+test('visit selectors bind event version and avoid meetings with attendees',()=>{
+ const a=buildAgenda([visit,{...visit,id:'meeting',attendees:[{email:'x@example.com'}]}],now);
+ const selects=a.components.flatMap(r=>r.components).filter(c=>c.type===3);
+ assert.equal(selects.length,2);assert.equal(selects[0].options.length,1);assert.equal(selects[0].options[0].value,visitKey(visit));
+ assert.notEqual(visitKey(visit),visitKey({...visit,etag:'"rev2"'}));
+});
+test('editing a single visit preserves other properties and duration',()=>{
+ const p=editVisitPatch(visit,{appointment:'2026-12-03 10:00',price:'200.25'},now);
+ assert.equal(p.start.dateTime,'2026-12-03T15:00:00.000Z');assert.equal(p.end.dateTime,'2026-12-03T17:00:00.000Z');assert.equal(p.extendedProperties.private.other,'keep');
+ assert.match(p.description,/Preserve notes/);assert.match(p.description,/Price per visit: \$200.25/);assert.equal(p.recurrence,undefined);
+ assert.throws(()=>editVisitPatch(visit,{},now));assert.throws(()=>editVisitPatch(visit,{price:'-1'},now));
+ const a=buildAgenda([{...visit,...p}],now);assert.match(a.embeds[0].description,/\$200.25/);
+});
+test('management selection opens confirmation modal and rejects unlisted visit',async()=>{
+ const a=buildAgenda([visit],now),key=visitKey(visit),event={...i,message:{...i.message,components:a.components},data:{custom_id:'rcc:schedule:manage:cancel',component_type:3,values:[key]}};
+ const r=await(await handleScheduleInteraction(event,config,noFetch,now,true)).json();assert.equal(r.type,9);assert.match(r.data.custom_id,/:cancel:/);
+ const bad=await(await handleScheduleInteraction({...event,data:{...event.data,values:['f'.repeat(32)]}},config,noFetch,now,true)).json();assert.equal(bad.type,4);
+});
+test('cron fails closed without secret or permanent message',async()=>{
+ const c={...config,CRON_SECRET:'z'.repeat(40)};
+ const req=new Request('https://example.com/api/discord-schedule-cron',{headers:{authorization:'Bearer '+c.CRON_SECRET}});
+ assert.equal((await handleScheduleCron(req,config,noFetch,now)).status,401);
+ assert.equal((await handleScheduleCron(req,c,noFetch,now)).status,503);
 });
