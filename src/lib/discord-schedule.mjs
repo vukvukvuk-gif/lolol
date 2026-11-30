@@ -1,3 +1,4 @@
+import {initializeCustomerPanel} from './discord-manual-customer.mjs';
 import {customerBookingComponents} from './discord-customer.mjs';
 import {createSign,createHash,timingSafeEqual} from 'node:crypto';
 
@@ -562,12 +563,13 @@ export async function handleScheduleAdmin(request,c,f=fetch,now=Date.now()){
  const expected=c.DISCORD_SCHEDULE_ADMIN_SECRET||'',provided=request.headers.get('authorization')||'';
  const a=Buffer.from('Bearer '+expected),b=Buffer.from(provided);
  if(expected.length<32||a.length!==b.length||!timingSafeEqual(a,b))return json({error:'Unauthorized'},401);
- if(!configured(c))return json({error:'Scheduling is not configured'},503);
  try{
   let body={};
   if(request.headers.get('content-type')?.includes('application/json')){
    try{body=await request.json()}catch{return json({error:'Invalid JSON'},400)}
   }
+  if(body?.initializeCustomerPanel===true)return initializeCustomerPanel(c,f);
+  if(!configured(c))return json({error:'Scheduling is not configured'},503);
   if(body?.diagnoseSchedule===true){
    const expected=c.DISCORD_SCHEDULE_MESSAGE_ID||null;
    const supplied=body.messageId??null;
