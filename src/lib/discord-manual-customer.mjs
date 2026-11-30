@@ -28,7 +28,7 @@ export function manualCustomerPayload(fields,i,c,now){
  if(data.zip&&!/^\d{5}(?:-\d{4})?$/.test(data.zip))throw Error('Enter a valid US ZIP code or leave it blank.');
  if(!snow(i.id)||!snow(i.member?.user?.id))throw Error('Invalid customer creation request.');
  const field=(name,value,inline=true)=>({name,value:value||'Not provided',inline});
- const payload={allowed_mentions:{parse:[]},nonce:'manual:'+i.id,enforce_nonce:true,embeds:[{
+ const payload={allowed_mentions:{parse:[]},nonce:'man:'+i.id,enforce_nonce:true,embeds:[{
   author:{name:'Royal Crest Cleaning'},title:'Customer Card',description:'Manually added customer. No booking has been confirmed.',color:0xD4AF37,
   fields:[field('Customer Name',data.name,false),field('Phone Number',data.phone),field('Email Address',data.email),field('ZIP Code',data.zip),field('Lead Source','Manual entry'),field('Customer Status','Booking pending'),field('Created By','<@'+i.member.user.id+'>'),field('Created Time','<t:'+Math.floor(now/1000)+':f>'),field('Lead Reference','manual:'+i.id,false),field('Service address',data.address,false)],
   footer:{text:'Royal Crest Cleaning • Customer Management'},timestamp:new Date(now).toISOString()

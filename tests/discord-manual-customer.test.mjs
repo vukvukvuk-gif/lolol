@@ -10,7 +10,7 @@ const noFetch=async()=>assert.fail('Unexpected API call');
 test('manual card requires only name and is compatible with existing customer controls',()=>{
  const p=manualCustomerPayload({name:'Example Customer'},i,config,now),fields=Object.fromEntries(p.embeds[0].fields.map(x=>[x.name,x.value]));
  assert.equal(fields['Customer Name'],'Example Customer');assert.equal(fields['Lead Source'],'Manual entry');assert.equal(fields['Lead Reference'],'manual:'+id);assert.equal(fields['Phone Number'],'Not provided');assert.equal(fields['Original Lead'],undefined);assert.equal(p.components[0].components[0].options.length,5);
- assert.equal(p.enforce_nonce,true);assert.ok(p.nonce.length<=25);
+ assert.equal(p.enforce_nonce,true);assert.ok(p.nonce.length<=25);assert.ok(manualCustomerPayload({name:'Example'},{...i,id:'12345678901234567890'},config,now).nonce.length<=25);
  assert.throws(()=>manualCustomerPayload({name:' '},i,config,now));assert.throws(()=>manualCustomerPayload({name:'Example',email:'bad'},i,config,now));
 });
 test('only staff using the correct bot panel can open manual form',async()=>{
