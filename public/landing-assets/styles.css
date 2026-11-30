@@ -86,7 +86,7 @@ header{background:#fff;border-bottom:1px solid #d8e6e1;box-shadow:0 4px 16px #18
 .review-areas,.contact p,.faq details p{color:#485e63}
 .contact a{color:#226b70}
 .faq{position:relative;isolation:isolate;overflow:hidden;background:#e8f3ef}
-.faq:before,footer:before{content:"";position:absolute;inset:0;background:url('/royal-crest/brand/wing-texture-teal.svg') right bottom/min(96vw,1000px) auto no-repeat;opacity:.12;pointer-events:none;z-index:-1}
+.faq:before{content:"";position:absolute;inset:0;background:url('/royal-crest/brand/wing-texture-teal.svg') right bottom/min(96vw,1000px) auto no-repeat;opacity:.12;pointer-events:none;z-index:-1}
 .faq:after{content:"";position:absolute;inset:0 0 auto;height:clamp(15px,3vw,34px);background:url('/royal-crest/brand/section-flow.svg') top center/100% 100% no-repeat;pointer-events:none}
 .faq details{border-bottom-color:#bcd8d1}
 footer{position:relative;isolation:isolate;overflow:hidden;background:#e0eeeb;color:#355b60;border-top:1px solid #c6dcd6}
@@ -96,3 +96,7 @@ footer{position:relative;isolation:isolate;overflow:hidden;background:#e0eeeb;co
 footer :focus-visible{outline-color:#226b70}
 .hero :focus-visible{outline-color:#c9e8e2}
 @media(max-width:760px){.hero:before{background-size:700px auto;opacity:.15}}
+
+/* Landing footer is intentionally a solid coastal teal surface. */
+footer{background:#e0eeeb}
+footer::before{content:none;background:none;animation:none;transform:none}

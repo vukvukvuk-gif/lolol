@@ -4,7 +4,7 @@ const home=host.classList.contains('home-theme')&&document.querySelector('.crest
 const landing=host.classList.contains('landing-theme')&&document.querySelector('#quote.hero');
 const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
 if(home || landing){
-  const selectors=home?'.crest-home :is(.home-hero,.home-about,.home-reviews,.home-faq,.home-close),.site-footer':'main > .hero, main > .faq, body > footer';
+  const selectors=home?'.crest-home :is(.home-hero,.home-about,.home-reviews,.home-faq),.site-footer':'main > .hero, main > .faq';
   const layers=Array.from(document.querySelectorAll(selectors)).map(el=>({el,x:0,y:0,tx:0,ty:0,near:false,initialized:false}));
   let frame=0,running=false,lastTime=0,dirty=true;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));

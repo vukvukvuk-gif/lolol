@@ -129,7 +129,7 @@
 .about-caption img{width:90px;height:90px;flex:none;filter:drop-shadow(0 3px 9px #07152255)}
 .crest-home .about-caption p{font-size:1.15rem;max-width:180px}
 .home-reviews{position:relative;isolation:isolate;overflow:hidden;background:#0b2136}
-.home-reviews:before,.home-close:before{content:"";position:absolute;inset:auto -130px -55px auto;width:min(68vw,720px);height:320px;background:url('/royal-crest/brand/wing-lines.svg') center/contain no-repeat;pointer-events:none;opacity:.15;z-index:-1}
+.home-reviews:before{content:"";position:absolute;inset:auto -130px -55px auto;width:min(68vw,720px);height:320px;background:url('/royal-crest/brand/wing-lines.svg') center/contain no-repeat;pointer-events:none;opacity:.15;z-index:-1}
 .review-heading{display:grid;grid-template-columns:1fr auto;align-items:end;gap:32px;margin-bottom:32px}
 .crest-home .review-intro{color:#c0d1d7;max-width:500px;font-size:1rem;margin-top:16px}
 .review-rating-summary{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:9px 18px;padding:19px 24px;background:#ffffff08;border:1px solid #47616e;border-radius:8px;min-width:265px}
@@ -158,7 +158,6 @@
 .more-reviews[open] .home-review-grid{margin:10px 0 20px}
 .crest-home .rating-asof{font-size:.7rem;color:#b3c5cc;margin-top:16px}
 .home-close{position:relative;isolation:isolate;overflow:hidden}
-.home-close:before{right:-55px;bottom:-100px;opacity:.24}
 @media(max-width:760px){.crest-home .home-hero h1{font-size:clamp(2.75rem,8.6vw,4.3rem)}.hero-rating{gap:6px;font-size:.78rem;margin-top:16px}.hero-stars{font-size:.9rem;letter-spacing:.5px}.rating-google{padding-right:6px}.hero-signature img{width:32px;height:34px}.proof-inner svg{width:25px;height:25px}.about-caption img{width:74px;height:74px}.review-heading{grid-template-columns:1fr;gap:20px}.review-rating-summary{width:fit-content;max-width:100%;min-width:0}.review-feature{grid-template-columns:1fr;gap:0;padding:22px 0}.feature-mark{display:none}.home-review-grid figure{padding:4px 0 4px 14px}.home-review-grid blockquote{margin:9px 0 14px}.hero-signature{bottom:15px}.home-hero-inner{padding-bottom:90px}}
 @media(max-width:390px){.crest-home .home-hero h1{font-size:2.6rem}.rating-count{white-space:nowrap}.hero-rating{font-size:.74rem}.hero-signature{gap:7px}.proof-inner svg{width:23px;height:23px}.home-heading .home-kicker:after,.home-about-copy .home-kicker:after,.home-area-grid .home-kicker:after,.home-faq-grid .home-kicker:after{width:38px;margin-left:8px}}
 
@@ -198,7 +197,7 @@
 .process-grid li{border-color:#a6ceca}
 .process-grid li>span{display:grid;place-items:center;background:#e7f3ef;color:#226b70;width:42px;height:42px;border-radius:50%;font-size:.95rem}
 .home-reviews{background:#226b70;background-image:linear-gradient(115deg,#18565b,#287b7d);color:#eff9f6;padding-bottom:66px}
-.home-reviews:before,.home-close:before{inset:0;width:auto;height:auto;background:url('/royal-crest/brand/wing-texture.svg') right bottom/ min(96vw,1150px) auto no-repeat;opacity:.16;z-index:-1}
+.home-reviews:before{inset:0;width:auto;height:auto;background:url('/royal-crest/brand/wing-texture.svg') right bottom/ min(96vw,1150px) auto no-repeat;opacity:.16;z-index:-1}
 .crest-home .home-reviews .home-kicker{color:#d1eae5}
 .crest-home .review-intro{color:#e0efec}
 .review-heading{margin-bottom:28px}
@@ -228,7 +227,6 @@
 .review-dots button[aria-current="true"]:before{width:19px;border-radius:8px;background:#fff;opacity:1}
 .crest-home .rating-asof{color:#d5e9e5}
 .home-close{background:#226b70;padding:48px 0}
-.home-close:before{opacity:.2}
 .home-close .home-kicker{color:#d2ebe5}
 .home-close p:not(.home-kicker){color:#e4f1ed}
 .home-faq{padding-bottom:60px}
@@ -256,3 +254,7 @@
 .crest-home .home-hero:before{content:"";position:absolute;inset:0;background:url('/royal-crest/brand/wing-texture.svg') right bottom/min(82vw,1100px) auto no-repeat;opacity:.22;pointer-events:none;z-index:0}
 .crest-home .home-hero-inner{z-index:1}
 @media(max-width:760px){.crest-home .home-hero:after{background:linear-gradient(90deg,#164c51f0,#226b70b5)}.crest-home .home-hero:before{background-size:700px auto;opacity:.14}}
+
+/* Final quote banner is intentionally a solid deep teal surface. */
+.crest-home .home-close{background:#226b70}
+.crest-home .home-close::before{content:none;background:none;animation:none;transform:none}
