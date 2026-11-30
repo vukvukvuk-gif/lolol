@@ -31,3 +31,28 @@ test('unauthorized or foreign message cannot open scheduling modal',async()=>{
 test('schedule admin rejects missing or wrong secret before external requests',async()=>{
  const r=await handleScheduleAdmin(new Request('https://example.com/api/discord-schedule',{method:'POST',headers:{authorization:'Bearer wrong'}}),{...config,DISCORD_SCHEDULE_ADMIN_SECRET:'x'.repeat(40)},noFetch,now);assert.equal(r.status,401);
 });
+
+test('price and recurring rules are persisted to Google with per-visit dollars',()=>{
+ const values={customer:'Example',service:'Standard',date:'2026-12-02',start:'09:00',minutes:'120',price:'180.50'};
+ for(const [frequency,rule] of [['once',undefined],['weekly','RRULE:FREQ=WEEKLY;INTERVAL=1'],['biweekly','RRULE:FREQ=WEEKLY;INTERVAL=2'],['fourweekly','RRULE:FREQ=WEEKLY;INTERVAL=4'],['monthly','RRULE:FREQ=MONTHLY;INTERVAL=1']]){
+  const j=buildJob({...values,frequency},id,now);
+  assert.equal(j.recurrence?.[0],rule);assert.equal(j.extendedProperties.private.rccPriceCents,'18050');assert.match(j.description,/Price per visit: \$180\.50/);
+  assert.equal(j.start.timeZone,'America/New_York');
+ }
+ for(const price of ['','-1','1.001','NaN','1000000'])assert.throws(()=>buildJob({...values,price},id,now));
+ assert.throws(()=>buildJob({...values,frequency:'constructor'},id,now));
+});
+test('agenda counts recurring instances, excludes cancellations, and reports missing prices separately',()=>{
+ const event={summary:'Example',start:{date:'2026-12-02'},recurringEventId:'series',extendedProperties:{private:{rccPriceCents:'18050',rccFrequency:'biweekly'}}};
+ const a=buildAgenda([event,{...event,start:{date:'2026-12-09'},description:'Price per visit: $200.00'},{summary:'Manual event',start:{date:'2026-12-03'}},{...event,status:'cancelled'}],now);
+ const fields=Object.fromEntries(a.embeds[0].fields.map(f=>[f.name,f.value]));
+ assert.equal(fields['Known booked revenue'],'$380.50');assert.equal(fields['Scheduled visits'],'3');assert.equal(fields['Missing prices'],'1');assert.match(a.embeds[0].description,/Every 2 weeks/);assert.match(a.embeds[0].description,/Price not entered/);
+});
+test('recurring buttons open a five-field priced modal',async()=>{
+ const r=await(await handleScheduleInteraction({...i,data:{custom_id:'rcc:schedule:new:monthly'}},config,noFetch,now,true)).json();
+ assert.equal(r.type,9);assert.match(r.data.custom_id,/:monthly$/);assert.equal(r.data.components.length,5);assert.equal(r.data.components[4].components[0].custom_id,'price');
+});
+test('invalid price on a recurring submission fails before any network request',async()=>{
+ const event={...i,type:5,data:{custom_id:'rcc:schedule:submit:'+id+':weekly',components:Object.entries({customer:'Example',service:'Standard',appointment:'2026-12-02 09:00',minutes:'120',price:'-10'}).map(([custom_id,value])=>({components:[{type:4,custom_id,value}]}))}};
+ const r=await(await handleScheduleInteraction(event,config,noFetch,now,true)).json();assert.equal(r.type,4);assert.match(r.data.content,/valid USD price/);
+});
