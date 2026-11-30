@@ -101,3 +101,43 @@ test('cron fails closed without secret or permanent message',async()=>{
  assert.equal((await handleScheduleCron(req,config,noFetch,now)).status,401);
  assert.equal((await handleScheduleCron(req,c,noFetch,now)).status,503);
 });
+
+test('live-shaped mocked visit edit uses the exact instance and ETag, then refreshes',async()=>{
+ const {generateKeyPairSync}=await import('node:crypto');
+ const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+ const c={...config,DISCORD_SCHEDULE_MESSAGE_ID:id,GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON:JSON.stringify({client_email:'mock@example.com',private_key:privateKey.export({type:'pkcs8',format:'pem'})})};
+ let mutation,agenda,followup;
+ const f=async(url,opts)=>{
+  if(url.includes('oauth2.googleapis.com'))return Response.json({access_token:'fake',expires_in:3600});
+  if(url.includes('googleapis.com')){
+   if(opts.method==='PATCH'){mutation={url,opts,body:JSON.parse(opts.body)};return Response.json({...visit,...mutation.body})}
+   if(url.endsWith('/master'))return Response.json({recurrence:['RRULE:FREQ=WEEKLY;INTERVAL=2']});
+   return Response.json({items:[mutation?{...visit,...mutation.body}:visit]});
+  }
+  if(url.includes('/callback'))return new Response(null,{status:204});
+  if(url.includes('/webhooks/')){followup=JSON.parse(opts.body);return Response.json({})}
+  if(opts.method==='PATCH'){agenda=JSON.parse(opts.body);return Response.json({id,channel_id:id})}
+  return Response.json({id,channel_id:id,author:{bot:true},embeds:[{footer:{text:'RCC schedule v1'}}]});
+ };
+ const event={...i,id,token:'mock-token',type:5,data:{custom_id:'rcc:schedule:visit:'+id+':edit:'+visitKey(visit),components:[{components:[{type:4,custom_id:'price',value:'210.50'}]}]}};
+ assert.equal((await handleScheduleInteraction(event,c,f,now,true)).status,202);
+ assert.match(mutation.url,/google_instance_123\?sendUpdates=none$/);assert.equal(mutation.opts.headers['If-Match'],'"rev1"');assert.match(agenda.embeds[0].description,/Every 2 weeks/);assert.match(agenda.embeds[0].description,/\$210.50/);assert.match(followup.content,/updated/);
+ mutation=null;followup=null;
+ const stale={...event,data:{...event.data,custom_id:'rcc:schedule:visit:'+id+':edit:'+'f'.repeat(32)}};
+ await handleScheduleInteraction(stale,c,f,now,true);assert.equal(mutation,null);assert.match(followup.content,/changed or disappeared/);
+});
+test('missing dashboard recovery is explicit and only handles confirmed unknown message',async()=>{
+ const {generateKeyPairSync}=await import('node:crypto');
+ const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+ const c={...config,DISCORD_SCHEDULE_ADMIN_SECRET:'q'.repeat(40),DISCORD_SCHEDULE_MESSAGE_ID:id,GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON:JSON.stringify({client_email:'mock2@example.com',private_key:privateKey.export({type:'pkcs8',format:'pem'})})};
+ let posts=0;
+ const f=async(url,opts)=>{
+  if(url.includes('oauth2.googleapis.com'))return Response.json({access_token:'fake',expires_in:3600});
+  if(url.includes('googleapis.com'))return Response.json({items:[]});
+  if(opts.method==='POST'){posts++;return Response.json({id:'223456789012345678',channel_id:id})}
+  return Response.json({code:10008},{status:404});
+ };
+ const req=recover=>new Request('https://example.com/api/discord-schedule',{method:'POST',headers:{authorization:'Bearer '+c.DISCORD_SCHEDULE_ADMIN_SECRET,'content-type':'application/json'},body:JSON.stringify({recoverMissing:recover})});
+ assert.equal((await handleScheduleAdmin(req(false),c,f,now)).status,502);assert.equal(posts,0);
+ const r=await(await handleScheduleAdmin(req(true),c,f,now)).json();assert.equal(r.recovered,true);assert.equal(r.needsMessageId,true);assert.equal(posts,1);
+});

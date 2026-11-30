@@ -323,8 +323,17 @@ export async function handleScheduleAdmin(request,c,f=fetch,now=Date.now()){
  if(expected.length<32||a.length!==b.length||!timingSafeEqual(a,b))return json({error:'Unauthorized'},401);
  if(!configured(c))return json({error:'Scheduling is not configured'},503);
  try{
-  const client=await google(c,f),id=await publish(c,f,now,client,c.DISCORD_SCHEDULE_MESSAGE_ID);
-  return json({ok:true,messageId:id,needsMessageId:!c.DISCORD_SCHEDULE_MESSAGE_ID});
+  let recover=false;
+  if(request.headers.get('content-type')?.includes('application/json')){
+   try{const body=await request.json();recover=body?.recoverMissing===true}catch{}
+  }
+  const client=await google(c,f);
+  let id,recovered=false;
+  try{id=await publish(c,f,now,client,c.DISCORD_SCHEDULE_MESSAGE_ID)}catch(error){
+   if(!recover||error?.stage!=='DISCORD_READ_MESSAGE'||error.status!==404||error.providerCode!==10008)throw error;
+   id=await publish(c,f,now,client,undefined);recovered=true;
+  }
+  return json({ok:true,messageId:id,needsMessageId:recovered||!c.DISCORD_SCHEDULE_MESSAGE_ID,...(recovered?{recovered:true}:{})});
  }catch(error){
   const details=diagnostics(error);
   console.warn('RCC schedule publish failed',JSON.stringify(details));
