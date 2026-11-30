@@ -53,6 +53,18 @@ function eventPrice(e){
  const raw=e.extendedProperties?.private?.rccPriceCents;
  return typeof raw==='string'&&/^\d{1,8}$/.test(raw)?Number(raw):null;
 }
+function cleanerOf(e){
+ const desc=String(e?.description??'').replace(/<br\s*\/?>/gi,'\n').replace(/<\/(?:p|div)>/gi,'\n').replace(/<[^>]*>/g,'');
+ const line=[...desc.matchAll(/^[ \t]*Assigned cleaner:[ \t]*([^\r\n]*)/gim)].at(-1);
+ const value=clean(line?line[1]:e?.extendedProperties?.private?.rccCleaner,80);
+ return /^(unassigned|none)$/i.test(value)?'':value;
+}
+const cleanerKey=e=>cleanerOf(e).normalize('NFKC').toLowerCase();
+export function hasCleanerConflict(candidate,events){
+ const key=cleanerKey(candidate),start=Date.parse(candidate.start?.dateTime),end=Date.parse(candidate.end?.dateTime);
+ if(!key||!Number.isFinite(start)||!Number.isFinite(end))return false;
+ return events.some(e=>e.id!==candidate.id&&e.status!=='cancelled'&&cleanerKey(e)===key&&Date.parse(e.start?.dateTime)<end&&Date.parse(e.end?.dateTime)>start);
+}
 function eventFrequency(e){
  if(e.rccSeriesUnavailable)return 'Recurring (series unavailable)';
  if(!e.recurringEventId&&!e.recurrence?.length)return 'One-time';
@@ -120,7 +132,7 @@ export function buildAgenda(events,now=Date.now()){
   const start=e.start?.dateTime,end=e.end?.dateTime;
   const when=start&&end&&Number.isFinite(Date.parse(start))&&Number.isFinite(Date.parse(end))?'<t:'+Math.floor(Date.parse(start)/1000)+':f> – <t:'+Math.floor(Date.parse(end)/1000)+':t>':escape(e.start?.date||'Date unavailable')+' · All day';
   const cents=eventPrice(e);
-  const line=when+'\n**'+(escape(e.summary)||'Untitled appointment')+'**\n'+(cents===null?'Price not entered':money(cents)+' / visit')+' · '+eventFrequency(e);
+  const line=when+'\n**'+(escape(e.summary)||'Untitled appointment')+'**\n'+(cents===null?'Price not entered':money(cents)+' / visit')+' · '+eventFrequency(e)+'\nCleaner: '+(escape(cleanerOf(e))||'Unassigned')+(hasCleanerConflict(e,active)?' · **Scheduling conflict**':'');
   if(lines.length>=25||size+line.length>3700){lines.push('More appointments available in Google Calendar.');break}
   size+=line.length+2;lines.push(line);
  }
@@ -146,8 +158,8 @@ async function google(c,f){
  const access=await token(c,f),base='https://www.googleapis.com/calendar/v3/calendars/'+encodeURIComponent(c.GOOGLE_CALENDAR_ID)+'/events';
  const headers={Authorization:'Bearer '+access,'Content-Type':'application/json'};
  return {
-  async list(now){
-   const query=new URLSearchParams({timeMin:new Date(now).toISOString(),timeMax:new Date(now+14*DAY).toISOString(),singleEvents:'true',orderBy:'startTime',maxResults:'250'});
+  async list(now,end=now+14*DAY){
+   const query=new URLSearchParams({timeMin:new Date(now).toISOString(),timeMax:new Date(end).toISOString(),singleEvents:'true',orderBy:'startTime',maxResults:'250'});
    const events=[];let page;
    for(let n=0;n<4;n++){
     if(page)query.set('pageToken',page);
@@ -227,6 +239,16 @@ export function editVisitPatch(event,fields,now=Date.now()){
   patch.extendedProperties={private:{...(event.extendedProperties?.private||{}),rccPriceCents:String(cents)}};
   if(event.extendedProperties?.shared)patch.extendedProperties.shared=event.extendedProperties.shared;
  }
+ const cleaner=String(fields.cleaner??'').trim();
+ if(cleaner){
+  if(cleaner.length>80||/[\r\n<>]/.test(cleaner))fail('Enter a cleaner name or UNASSIGNED.');
+  const name=/^(unassigned|none)$/i.test(cleaner)?'Unassigned':cleaner;
+  const old=String(patch.description??event.description??'');
+  const sep=/<[a-z][^>]*>/i.test(old)?'<br>':'\n';
+  patch.description=old+(old?sep:'')+'Assigned cleaner: '+name;
+  patch.extendedProperties={private:{...(event.extendedProperties?.private||{}),...(patch.extendedProperties?.private||{}),rccCleaner:name}};
+  if(event.extendedProperties?.shared)patch.extendedProperties.shared=event.extendedProperties.shared;
+ }
  if(!Object.keys(patch).length)fail('Enter at least one change.');
  return patch;
 }
@@ -236,13 +258,13 @@ function manageModal(messageId,action,key){
  row('title','New customer / service title','Leave blank to keep unchanged',200),
  row('appointment','New date/time (Eastern)','2027-01-05 09:00',16),
  row('minutes','New duration in minutes','180',3),
- row('price','New price per visit (USD)','180.00',10)
+ row('price','New price per visit (USD)','180.00',10),row('cleaner','Assigned cleaner','Name or UNASSIGNED',80)
  ]}};
 }
-function modal(messageId,frequency='once'){
+function modal(messageId,frequency='once',customer=null){
  const row=(id,label,placeholder,max_length)=>({type:1,components:[{type:4,style:1,custom_id:id,label,placeholder,max_length,required:true}]});
- return {type:9,data:{custom_id:'rcc:schedule:submit:'+messageId+':'+frequency,title:'Schedule '+frequencies[frequency].label+' job',components:[
-  row('customer','Customer name','John Smith',100),row('service','Cleaning service','Deep cleaning',100),
+ return {type:9,data:{custom_id:'rcc:schedule:'+(customer?'customer:submit:':'submit:')+messageId+':'+frequency,title:'Schedule '+frequencies[frequency].label+' job',components:[
+  (customer?{type:1,components:[{type:4,style:1,custom_id:'customer',label:'Customer (from card)',value:customer,max_length:100,required:true}]}:row('customer','Customer name','John Smith',100)),row('service','Cleaning service','Deep cleaning',100),
   row('appointment','Date and time (Eastern)','2027-01-05 09:00',16),row('minutes','Duration in minutes','180',3),row('price','Price per visit (USD)','180.00',10)
  ]}};
 }
@@ -250,10 +272,24 @@ function modal(messageId,frequency='once'){
 export function isScheduleAction(i){return typeof i?.data?.custom_id==='string'&&i.data.custom_id.startsWith('rcc:schedule:')}
 export async function handleScheduleInteraction(i,c,f=fetch,now=Date.now(),authorized=false){
  if(!configured(c))return ephemeral('Scheduling is not enabled or configured.');
- if(!authorized||!snow(i.guild_id)||i.channel_id!==c.DISCORD_SCHEDULE_CHANNEL_ID||!snow(i.application_id))return ephemeral('You do not have permission to manage the schedule.');
+ if(!authorized||!snow(i.guild_id)||!snow(i.application_id))return ephemeral('You do not have permission to manage the schedule.');
  const action=i.data.custom_id,msg=i.message;
+ const fromCustomer=action.startsWith('rcc:schedule:customer:');
+ let customerName;
+ if(fromCustomer){
+  if(!snow(c.DISCORD_CUSTOMERS_CHANNEL_ID)||i.channel_id!==c.DISCORD_CUSTOMERS_CHANNEL_ID||!snow(c.DISCORD_SCHEDULE_MESSAGE_ID)||!snow(msg?.id)||msg.channel_id!==i.channel_id||msg.author?.id!==i.application_id||msg.author?.bot!==true)return ephemeral('This is not an authorized customer card, or the permanent schedule is not configured.');
+  const card=msg.embeds?.find(e=>e.title==='Customer Card'&&e.footer?.text==='Royal Crest Cleaning • Customer Management'&&e.fields?.some(f=>f.name==='Lead Reference'));
+  customerName=clean(card?.fields?.find(f=>f.name==='Customer Name')?.value);
+  if(!customerName||customerName==='Not provided')return ephemeral('Customer name is missing from this card.');
+  if(i.type===3&&action==='rcc:schedule:customer:new'){
+   const frequency=i.data.values?.[0];
+   if(i.data.component_type!==3||i.data.values?.length!==1||!frequencyInfo(frequency)||!msg.components?.some(r=>r.components?.some(x=>x.custom_id===action&&x.options?.some(o=>o.value===frequency))))return ephemeral('Choose a valid frequency on the customer card.');
+   return json(modal(msg.id,frequency,customerName));
+  }
+  if(i.type!==5||!action.startsWith('rcc:schedule:customer:submit:'+msg.id+':'))return ephemeral('Unknown customer booking action.');
+ }else if(i.channel_id!==c.DISCORD_SCHEDULE_CHANNEL_ID)return ephemeral('You do not have permission to manage the schedule.');
  const trustedMessage=msg&&snow(msg.id)&&msg.channel_id===i.channel_id&&msg.author?.id===i.application_id&&msg.author?.bot===true&&msg.embeds?.[0]?.footer?.text?.startsWith('RCC schedule v1')&&(!c.DISCORD_SCHEDULE_MESSAGE_ID||msg.id===c.DISCORD_SCHEDULE_MESSAGE_ID);
- if(!trustedMessage)return ephemeral('This is not the authorized schedule message.');
+ if(!fromCustomer&&!trustedMessage)return ephemeral('This is not the authorized schedule message.');
  if(i.type===3&&action.startsWith('rcc:schedule:new:')){
   const f=action.slice('rcc:schedule:new:'.length);
   if(f==='v1')return json(modal(msg.id));
@@ -266,12 +302,12 @@ export async function handleScheduleInteraction(i,c,f=fetch,now=Date.now(),autho
   return json(manageModal(msg.id,action.split(':').at(-1),key));
  }
  let job,management;
- const prefix='rcc:schedule:submit:'+msg.id+':';
+ const prefix='rcc:schedule:'+(fromCustomer?'customer:submit:':'submit:')+msg.id+':';
  if(i.type===5&&action.startsWith(prefix)){
   const fields={};for(const row of i.data.components||[])for(const input of row.components||[])if(input.type===4)fields[input.custom_id]=input.value;
   const match=/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/.exec(String(fields.appointment??'').trim());
   if(!match)return ephemeral('Enter date and time like 2027-01-05 09:00.');
-  try{job=buildJob({...fields,date:match[1],start:match[2],price:fields.price??'',frequency:action.slice(prefix.length)},i.id,now)}catch(e){return ephemeral(e.message)}
+  try{job=buildJob({...fields,...(fromCustomer?{customer:customerName}:{}),date:match[1],start:match[2],price:fields.price??'',frequency:action.slice(prefix.length)},i.id,now);if(fromCustomer)job.extendedProperties.private.rccCustomerCard=msg.id}catch(e){return ephemeral(e.message)}
  }else if(i.type===5&&action.startsWith('rcc:schedule:visit:'+msg.id+':')){
   const [mode,key,...extra]=action.slice(('rcc:schedule:visit:'+msg.id+':').length).split(':');
   if(extra.length||!['edit','cancel'].includes(mode)||!/^[0-9a-f]{32}$/.test(key||''))return ephemeral('Invalid visit action.');
@@ -292,13 +328,20 @@ export async function handleScheduleInteraction(i,c,f=fetch,now=Date.now(),autho
    if(!event)throw new ScheduleError('VISIT_STALE');
    let patch=null;
    if(management.mode==='edit'){try{patch=editVisitPatch(event,management.fields,now)}catch{throw new ScheduleError('VISIT_INVALID_EDIT')}}
+   if(patch&&(patch.start||patch.extendedProperties?.private?.rccCleaner)){
+    const candidate={...event,...patch};
+    if(cleanerKey(candidate)){
+     const overlaps=await client.list(Date.parse(candidate.start.dateTime),Date.parse(candidate.end.dateTime));
+     if(hasCleanerConflict(candidate,overlaps))throw new ScheduleError('CLEANER_CONFLICT');
+    }
+   }
    await client.change(event,patch);changed=true;
   }
-  await publish(c,f,now,client,msg.id);
+  await publish(c,f,now,client,fromCustomer?c.DISCORD_SCHEDULE_MESSAGE_ID:msg.id);
   content=job?'Job scheduled in Google Calendar and Discord.':changed?(management.mode==='cancel'?'Selected visit cancelled. Other recurring visits were not changed.':'Selected visit updated in Google Calendar and Discord.'):'Schedule refreshed from Google Calendar.';
  }catch(error){
   const stage=diagnostics(error).stage;
-  content=created||changed?'Google Calendar saved the change, but Discord could not refresh. Press Refresh Calendar.':stage==='VISIT_STALE'||error?.status===412?'This appointment changed or disappeared. Refresh Calendar and select it again.':stage==='VISIT_INVALID_EDIT'?'Invalid edit. Enter a valid future date, duration or USD price and at least one change.':'Operation could not be confirmed. Check Google Calendar and the schedule channel before retrying.';
+  content=created||changed?'Google Calendar saved the change, but Discord could not refresh. Press Refresh Calendar.':stage==='VISIT_STALE'||error?.status===412?'This appointment changed or disappeared. Refresh Calendar and select it again.':stage==='CLEANER_CONFLICT'?'This cleaner already has an overlapping visit. Choose another cleaner or time.':stage==='VISIT_INVALID_EDIT'?'Invalid edit. Enter a valid future date, duration or USD price and at least one change.':'Operation could not be confirmed. Check Google Calendar and the schedule channel before retrying.';
  }
  try{await call(f,API+'/webhooks/'+i.application_id+'/'+encodeURIComponent(i.token)+'/messages/@original',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({content,allowed_mentions:{parse:[]}})})}catch{}
  return new Response(null,{status:202});

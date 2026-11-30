@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {localStart,buildJob,buildAgenda,handleScheduleInteraction,handleScheduleAdmin,handleScheduleCron,visitKey,editVisitPatch} from '../src/lib/discord-schedule.mjs';
+import {localStart,buildJob,buildAgenda,handleScheduleInteraction,handleScheduleAdmin,handleScheduleCron,visitKey,editVisitPatch,hasCleanerConflict} from '../src/lib/discord-schedule.mjs';
 const id='123456789012345678',now=Date.parse('2026-11-29T12:00:00Z');
 const config={DISCORD_SCHEDULING_ENABLED:'true',DISCORD_SCHEDULE_CHANNEL_ID:id,DISCORD_BOT_TOKEN:'fake',GOOGLE_CALENDAR_ID:'fake',GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON:'{}'};
 test('Eastern daylight saving conversion and invalid dates',()=>{
@@ -140,4 +140,22 @@ test('missing dashboard recovery is explicit and only handles confirmed unknown 
  const req=recover=>new Request('https://example.com/api/discord-schedule',{method:'POST',headers:{authorization:'Bearer '+c.DISCORD_SCHEDULE_ADMIN_SECRET,'content-type':'application/json'},body:JSON.stringify({recoverMissing:recover})});
  assert.equal((await handleScheduleAdmin(req(false),c,f,now)).status,502);assert.equal(posts,0);
  const r=await(await handleScheduleAdmin(req(true),c,f,now)).json();assert.equal(r.recovered,true);assert.equal(r.needsMessageId,true);assert.equal(posts,1);
+});
+
+test('cleaner assignment keeps price and flags overlapping visits only for the same cleaner',()=>{
+ const patch=editVisitPatch(visit,{cleaner:'Maria',price:'230'},now),e={...visit,...patch};
+ assert.match(patch.description,/Assigned cleaner: Maria/);assert.equal(patch.extendedProperties.private.rccPriceCents,'23000');
+ const clash={...e,id:'other',start:{dateTime:'2026-12-02T15:00:00Z'},end:{dateTime:'2026-12-02T17:00:00Z'}};
+ assert.equal(hasCleanerConflict(e,[clash]),true);assert.equal(hasCleanerConflict(e,[{...clash,description:'Assigned cleaner: James'}]),false);
+ assert.equal(hasCleanerConflict(e,[{...clash,start:{dateTime:e.end.dateTime}}]),false);
+ assert.match(buildAgenda([e,clash],now).embeds[0].description,/Scheduling conflict/);
+ const p=editVisitPatch(e,{cleaner:'UNASSIGNED'},now);assert.equal(hasCleanerConflict({...e,...p},[clash]),false);
+});
+test('customer card booking opens a prefilled modal only in the configured channel',async()=>{
+ const customerChannel='323456789012345678',cardId='423456789012345678';
+ const c={...config,DISCORD_CUSTOMERS_CHANNEL_ID:customerChannel,DISCORD_SCHEDULE_MESSAGE_ID:id};
+ const event={...i,channel_id:customerChannel,data:{custom_id:'rcc:schedule:customer:new',component_type:3,values:['weekly']},message:{...i.message,id:cardId,channel_id:customerChannel,embeds:[{title:'Customer Card',footer:{text:'Royal Crest Cleaning • Customer Management'},fields:[{name:'Customer Name',value:'Fictional Customer'},{name:'Lead Reference',value:'test'}]}],components:[{components:[{custom_id:'rcc:schedule:customer:new',options:[{value:'weekly'}]}]}]}};
+ const r=await(await handleScheduleInteraction(event,c,noFetch,now,true)).json();assert.equal(r.type,9);assert.match(r.data.custom_id,/:weekly$/);assert.equal(r.data.components[0].components[0].value,'Fictional Customer');
+ assert.equal((await(await handleScheduleInteraction(event,c,noFetch,now,false)).json()).type,4);
+ assert.equal((await(await handleScheduleInteraction({...event,channel_id:id},c,noFetch,now,true)).json()).type,4);
 });
