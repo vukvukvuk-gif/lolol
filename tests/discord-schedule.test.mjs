@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {localStart,buildJob,buildAgenda,handleScheduleInteraction,handleScheduleAdmin,handleScheduleCron,visitKey,editVisitPatch,hasCleanerConflict,projectCustomer,customerVisits,contactPatch} from '../src/lib/discord-schedule.mjs';
+import {localStart,buildJob,buildAgenda,handleScheduleInteraction,handleScheduleAdmin,handleScheduleCron,visitKey,editVisitPatch,hasCleanerConflict,projectCustomer,customerVisits,contactPatch,customerLinkPatch} from '../src/lib/discord-schedule.mjs';
 const id='123456789012345678',now=Date.parse('2026-11-29T12:00:00Z');
 const config={DISCORD_SCHEDULING_ENABLED:'true',DISCORD_SCHEDULE_CHANNEL_ID:id,DISCORD_BOT_TOKEN:'fake',GOOGLE_CALENDAR_ID:'fake',GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON:'{}'};
 test('Eastern daylight saving conversion and invalid dates',()=>{
@@ -80,7 +80,7 @@ const visit={id:'google_instance_123',etag:'"rev1"',summary:'Test Cleaning',star
 test('visit selectors bind event version and avoid meetings with attendees',()=>{
  const a=buildAgenda([visit,{...visit,id:'meeting',attendees:[{email:'x@example.com'}]}],now);
  const selects=a.components.flatMap(r=>r.components).filter(c=>c.type===3);
- assert.equal(selects.length,2);assert.equal(selects[0].options.length,1);assert.equal(selects[0].options[0].value,visitKey(visit));
+ assert.equal(selects.length,3);assert.equal(selects[0].options.length,1);assert.equal(selects[0].options[0].value,visitKey(visit));
  assert.notEqual(visitKey(visit),visitKey({...visit,etag:'"rev2"'}));
 });
 test('editing a single visit preserves other properties and duration',()=>{
@@ -230,4 +230,48 @@ test('read-only schedule diagnosis compares configured ID and verifies bot and m
  const f=async(url,opts)=>{assert.notEqual(opts.method,'PATCH');return Response.json(url.endsWith('/users/@me')?{id,bot:true}:i.message)};
  const b=await(await handleScheduleAdmin(r,c,f,now)).json();
  assert.equal(b.configuredMessageId,id);assert.equal(b.suppliedMessageMatches,false);assert.equal(b.botMatches,true);assert.equal(b.formatMatches,true);
+});
+
+test('link patch preserves event metadata and refuses reassignment',()=>{
+ const p=customerLinkPatch(visit,customerCard.id);
+ assert.equal(p.extendedProperties.private.other,'keep');assert.equal(p.extendedProperties.private.rccCustomerCard,customerCard.id);
+ assert.equal(p.start,undefined);assert.equal(p.summary,undefined);assert.equal(p.recurrence,undefined);
+ assert.throws(()=>customerLinkPatch({...visit,...p},id));
+ const agenda=buildAgenda([visit,{...visit,...p,id:'linked'}],now);
+ assert.match(agenda.embeds[0].description,/Customer not linked/);assert.match(agenda.embeds[0].description,/Customer linked/);
+ const link=agenda.components.flatMap(r=>r.components).find(c=>c.custom_id==='rcc:schedule:manage:link');
+ assert.equal(link.options.length,1);assert.equal(link.options[0].value,visitKey(visit));
+});
+test('link dropdown opens explicit confirmation modal',async()=>{
+ const a=buildAgenda([visit],now);
+ const event={...i,message:{...i.message,components:a.components},data:{custom_id:'rcc:schedule:manage:link',component_type:3,values:[visitKey(visit)]}};
+ const r=await(await handleScheduleInteraction(event,config,noFetch,now,true)).json();
+ assert.equal(r.type,9);assert.match(r.data.custom_id,/:link:/);assert.equal(r.data.components.length,2);
+});
+test('existing visit link is a conditional patch, not a new booking, and refreshes both views',async()=>{
+ const {generateKeyPairSync}=await import('node:crypto');
+ const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+ const c={...config,DISCORD_CUSTOMERS_CHANNEL_ID:customerCard.channel_id,DISCORD_SCHEDULE_MESSAGE_ID:id,GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON:JSON.stringify({client_email:'link-test@example.com',private_key:privateKey.export({type:'pkcs8',format:'pem'})})};
+ let event={...visit,recurringEventId:undefined},changes=0,newEvents=0,agenda,cardUpdate,reply;
+ const f=async(url,opts)=>{
+  if(url.includes('oauth2.googleapis.com'))return Response.json({access_token:'mock',expires_in:3600});
+  if(url.includes('googleapis.com')){
+   if(opts.method==='POST'){newEvents++;return Response.json({})}
+   if(opts.method==='PATCH'){changes++;assert.equal(opts.headers['If-Match'],visit.etag);event={...event,...JSON.parse(opts.body)};return Response.json(event)}
+   return Response.json({items:[event]});
+  }
+  if(url.includes('/callback'))return new Response(null,{status:204});
+  if(url.includes('/webhooks/')){reply=JSON.parse(opts.body);return Response.json({})}
+  if(url.endsWith('/'+customerCard.id)){
+   if(opts.method==='PATCH'){cardUpdate=JSON.parse(opts.body);return Response.json(customerCard)}
+   return Response.json(customerCard);
+  }
+  if(opts.method==='PATCH'){agenda=JSON.parse(opts.body);return Response.json({id,channel_id:id})}
+  return Response.json(i.message);
+ };
+ const request={...i,id,token:'mock-token',type:5,data:{custom_id:'rcc:schedule:visit:'+id+':link:'+visitKey(event),components:[{components:[{type:4,custom_id:'card',value:customerCard.id}]},{components:[{type:4,custom_id:'confirm',value:'LINK'}]}]}};
+ assert.equal((await handleScheduleInteraction(request,c,f,now,true)).status,202);
+ assert.equal(changes,1);assert.equal(newEvents,0);assert.equal(event.extendedProperties.private.rccCustomerCard,customerCard.id);
+ assert.match(agenda.embeds[0].description,/Customer linked/);
+ assert.equal(cardUpdate.embeds[0].fields.find(f=>f.name==='Customer Status').value,'Scheduled');assert.match(reply.content,/No duplicate/);
 });
