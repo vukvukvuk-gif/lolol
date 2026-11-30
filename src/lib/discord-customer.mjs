@@ -1,6 +1,6 @@
 export const customerBookingComponents = () => [{type:1,components:[{type:3,custom_id:'rcc:schedule:customer:new',placeholder:'Schedule a cleaning — choose frequency',min_values:1,max_values:1,options:[
             {label:'One-time',value:'once'},{label:'Weekly',value:'weekly'},{label:'Every 2 weeks',value:'biweekly'},{label:'Every 4 weeks',value:'fourweekly'},{label:'Monthly',value:'monthly'}
-        ]}]}];
+        ]}]},{type:1,components:[{type:2,style:2,label:'Refresh customer',custom_id:'rcc:schedule:customer:refresh'},{type:2,style:2,label:'Visit history',custom_id:'rcc:schedule:customer:history'},{type:2,style:2,label:'Edit contact',custom_id:'rcc:schedule:customer:contact'}]}];
 
 const snowflake = value => typeof value === 'string' && /^\d{17,20}$/.test(value);
 
