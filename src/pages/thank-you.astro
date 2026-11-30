@@ -98,7 +98,7 @@ export const prerender = true;
 </html>
 <style>
   :global(*) { box-sizing: border-box; }
-  :global(body) { margin: 0; background: #e8f3ef; color: #102b49; font-family: Inter, Arial, sans-serif; }
+  :global(body) { margin: 0; background: #e8f3ef; background: linear-gradient(115deg, #f1f8f5 0%, #d1e7e2 100%); color: #102b49; font-family: Inter, Arial, sans-serif; }
   main { min-height: 100vh; min-height: 100svh; display: grid; place-items: center; padding: 12px; position: relative; isolation: isolate; }
   main::before { content: ""; position: absolute; inset: 0; background: url("/royal-crest/brand/wing-texture-teal.svg") right bottom / min(100vw, 1100px) auto no-repeat; opacity: .14; z-index: -1; pointer-events: none; }
   .confirmation { width: min(100%, 853px); width: min(100%, 853px, max(240px, calc((100svh - 280px) * 1.7777778))); background: white; border-radius: 13px; overflow: hidden; box-shadow: 0 14px 48px #18565b24; }
