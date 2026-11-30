@@ -1,3 +1,4 @@
+import {customerBookingComponents} from './discord-customer.mjs';
 import {createSign,createHash,timingSafeEqual} from 'node:crypto';
 
 const TZ='America/New_York', DAY=86400000, API='https://discord.com/api/v10';
@@ -366,10 +367,25 @@ export async function handleScheduleAdmin(request,c,f=fetch,now=Date.now()){
  if(expected.length<32||a.length!==b.length||!timingSafeEqual(a,b))return json({error:'Unauthorized'},401);
  if(!configured(c))return json({error:'Scheduling is not configured'},503);
  try{
-  let recover=false;
+  let body={};
   if(request.headers.get('content-type')?.includes('application/json')){
-   try{const body=await request.json();recover=body?.recoverMissing===true}catch{}
+   try{body=await request.json()}catch{return json({error:'Invalid JSON'},400)}
   }
+  if(body&&Object.hasOwn(body,'upgradeCustomerCard')){
+   if(!snow(body.upgradeCustomerCard))return json({error:'Invalid customer message ID'},400);
+   if(!snow(c.DISCORD_CUSTOMERS_CHANNEL_ID)||!snow(c.DISCORD_SCHEDULE_MESSAGE_ID))return json({error:'Set DISCORD_CUSTOMERS_CHANNEL_ID and DISCORD_SCHEDULE_MESSAGE_ID in Production'},503);
+   const headers={Authorization:'Bot '+c.DISCORD_BOT_TOKEN,'Content-Type':'application/json'};
+   const bot=await checkedJson(await checkedResponse(f,API+'/users/@me',{headers},'DISCORD_BOT_IDENTITY'),'DISCORD_BOT_IDENTITY');
+   const url=API+'/channels/'+c.DISCORD_CUSTOMERS_CHANNEL_ID+'/messages/'+body.upgradeCustomerCard;
+   const card=await checkedJson(await checkedResponse(f,url,{headers},'DISCORD_READ_CUSTOMER'),'DISCORD_READ_CUSTOMER');
+   if(!snow(bot?.id)||bot.bot!==true||card?.id!==body.upgradeCustomerCard||card.channel_id!==c.DISCORD_CUSTOMERS_CHANNEL_ID||card.author?.id!==bot.id||card.author?.bot!==true||!card.embeds?.some(e=>e.title==='Customer Card'&&e.footer?.text==='Royal Crest Cleaning • Customer Management'&&e.fields?.some(x=>x.name==='Lead Reference')&&e.fields?.some(x=>x.name==='Customer Name')))return json({error:'Not an authorized customer card'},409);
+   if(card.components?.some(r=>r.components?.some(x=>x.custom_id==='rcc:schedule:customer:new')))return json({ok:true,alreadyUpgraded:true,messageId:card.id});
+   if(card.components?.length)return json({error:'Customer card already has unrelated controls; no changes made'},409);
+   const updated=await checkedJson(await checkedResponse(f,url,{method:'PATCH',headers,body:JSON.stringify({components:customerBookingComponents(),allowed_mentions:{parse:[]}})},'DISCORD_UPGRADE_CUSTOMER'),'DISCORD_UPGRADE_CUSTOMER');
+   if(updated?.id!==card.id||updated.channel_id!==card.channel_id||!updated.components?.some(r=>r.components?.some(x=>x.custom_id==='rcc:schedule:customer:new')))throw new ScheduleError('DISCORD_CUSTOMER_UPGRADE_UNCONFIRMED');
+   return json({ok:true,upgraded:true,messageId:card.id});
+  }
+  const recover=body?.recoverMissing===true;
   const client=await google(c,f);
   let id,recovered=false;
   try{id=await publish(c,f,now,client,c.DISCORD_SCHEDULE_MESSAGE_ID)}catch(error){

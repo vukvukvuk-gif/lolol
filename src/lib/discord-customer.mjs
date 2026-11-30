@@ -1,3 +1,7 @@
+export const customerBookingComponents = () => [{type:1,components:[{type:3,custom_id:'rcc:schedule:customer:new',placeholder:'Schedule a cleaning — choose frequency',min_values:1,max_values:1,options:[
+            {label:'One-time',value:'once'},{label:'Weekly',value:'weekly'},{label:'Every 2 weeks',value:'biweekly'},{label:'Every 4 weeks',value:'fourweekly'},{label:'Monthly',value:'monthly'}
+        ]}]}];
+
 const snowflake = value => typeof value === 'string' && /^\d{17,20}$/.test(value);
 
 /** Build a card from the original signed lead message, never from client-supplied routing data. */
@@ -37,9 +41,7 @@ export async function createCustomerCard({ config, embed, interaction, now, fetc
     if (!snowflake(target) || target === interaction.channel_id || !config.DISCORD_BOT_TOKEN) throw new Error('Invalid customer channel configuration');
     const payload = buildCustomerCard({ embed, guildId: interaction.guild_id, channelId: interaction.channel_id, messageId: interaction.message.id, userId: interaction.member.user.id, now });
     if (config.DISCORD_SCHEDULING_ENABLED === 'true' && snowflake(config.DISCORD_SCHEDULE_MESSAGE_ID)) {
-        payload.components = [{type:1,components:[{type:3,custom_id:'rcc:schedule:customer:new',placeholder:'Schedule a cleaning — choose frequency',min_values:1,max_values:1,options:[
-            {label:'One-time',value:'once'},{label:'Weekly',value:'weekly'},{label:'Every 2 weeks',value:'biweekly'},{label:'Every 4 weeks',value:'fourweekly'},{label:'Monthly',value:'monthly'}
-        ]}]}];
+        payload.components = customerBookingComponents();
     }
     // Keep the synchronous Discord interaction within its three-second response deadline.
     const response = await fetcher('https://discord.com/api/v10/channels/' + target + '/messages', {
