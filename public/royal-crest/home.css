@@ -106,3 +106,58 @@
 @media(max-width:760px){.crest-home .wrap{width:calc(100% - 36px)}.header-inner{min-height:68px}.brand{flex-basis:125px}.brand img{width:125px;height:60px}.home-hero-inner{min-height:540px;padding:56px 0 85px}.home-hero:after{background:linear-gradient(90deg,#081c2ce8,#081c2c9c 85%),linear-gradient(0deg,#081c2c55,transparent 60%)}.home-hero-image{object-position:57% center}.crest-home .home-location{font-size:.65rem;margin-bottom:20px}.crest-home .home-hero h1{font-size:clamp(3rem,9.6vw,4.8rem)}.home-hero-copy>p:not(.home-location){max-width:400px}.home-actions{margin-top:26px;gap:20px}.hero-signature{bottom:20px}.proof-inner{grid-template-columns:1fr 1fr;padding:7px 0}.proof-inner>span{justify-content:start;padding:11px 5px;font-size:.75rem}.proof-inner>span:nth-child(2){border-right:0}.proof-inner>span:nth-child(-n+2){border-bottom:1px solid var(--hair)}.proof-inner svg{width:18px;height:18px}.home-section,.home-about{padding:55px 0}.home-heading,.home-service-grid,.home-about-grid,.home-area-grid,.home-faq-grid{grid-template-columns:1fr;gap:21px}.home-heading{margin-bottom:25px}.home-service-grid{gap:28px}.home-service-content{padding:20px 0}.home-about-photo{min-height:320px;order:2}.home-review-grid,.process-grid{grid-template-columns:1fr;gap:20px}.process-grid li{padding:15px 0 6px}.process-grid li>span{margin-bottom:9px}.home-review-grid figure{padding:18px 0 0}.home-review-grid blockquote{margin:12px 0 15px}.home-close-inner{flex-direction:column;align-items:flex-start;gap:20px}.home-close{padding:40px 0}}
 @media(max-width:390px){.crest-home .wrap{width:calc(100% - 28px)}.brand{flex-basis:105px}.brand img{width:105px;height:55px}.home-actions{gap:14px}.crest-home .home-primary{width:100%;max-width:340px}.home-hero-inner{min-height:520px}.proof-inner>span{font-size:.69rem}.home-area-grid ul{grid-template-columns:1fr}.home-service-photo>span{left:10px;bottom:10px}}
 @media(prefers-reduced-motion:reduce){.home-service-photo img{transition:none}}
+
+/* Royal Crest identity system — source emblem, coastal wing lines, review evidence. */
+.crest-home .home-hero h1{font-size:clamp(2.85rem,5.6vw,5.15rem);letter-spacing:-.06em;line-height:1.02}
+.crest-home .home-hero h1 span{color:#c1dfdc}
+.home-hero-copy{max-width:850px}
+.hero-rating{display:inline-flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:21px;color:#fff;font-size:.85rem;line-height:1.4;text-underline-offset:4px}
+.hero-rating:hover{text-decoration:underline}
+.rating-google{font-weight:600;color:#fff;letter-spacing:-.03em;border-right:1px solid #ffffff50;padding-right:10px}
+.hero-stars{color:#f3d197;letter-spacing:1.5px;font-size:1rem}
+.hero-rating strong{font-weight:700}
+.rating-count{color:#d2e4e7}
+.rating-arrow{font-size:1rem;color:#b8d8d5}
+.home-actions{margin-top:25px}
+.hero-signature{display:flex;align-items:center;gap:13px}
+.hero-signature img{width:43px;height:45px;object-fit:contain;opacity:.92}
+.hero-signature small{color:#e5eff0}
+.proof-inner svg{width:34px;height:34px;stroke:none}
+.crest-home .home-kicker{text-transform:uppercase;letter-spacing:.12em}
+.home-heading .home-kicker:after,.home-about-copy .home-kicker:after,.home-area-grid .home-kicker:after,.home-faq-grid .home-kicker:after{content:"";display:inline-block;width:64px;height:9px;background:url('/royal-crest/brand/wing-divider.svg') center/contain no-repeat;margin-left:12px;vertical-align:middle}
+.about-caption{display:flex;align-items:center;gap:16px;padding:65px 22px 20px}
+.about-caption img{width:90px;height:90px;flex:none;filter:drop-shadow(0 3px 9px #07152255)}
+.crest-home .about-caption p{font-size:1.15rem;max-width:180px}
+.home-reviews{position:relative;isolation:isolate;overflow:hidden;background:#0b2136}
+.home-reviews:before,.home-close:before{content:"";position:absolute;inset:auto -130px -55px auto;width:min(68vw,720px);height:320px;background:url('/royal-crest/brand/wing-lines.svg') center/contain no-repeat;pointer-events:none;opacity:.15;z-index:-1}
+.review-heading{display:grid;grid-template-columns:1fr auto;align-items:end;gap:32px;margin-bottom:32px}
+.crest-home .review-intro{color:#c0d1d7;max-width:500px;font-size:1rem;margin-top:16px}
+.review-rating-summary{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:9px 18px;padding:19px 24px;background:#ffffff08;border:1px solid #47616e;border-radius:8px;min-width:265px}
+.review-score{font-size:3.2rem;line-height:1;font-weight:600;letter-spacing:-.08em;color:#fff}
+.review-score small{font-size:1rem;letter-spacing:0;color:#c0d1d7;margin-left:3px}
+.summary-detail{display:grid;gap:1px;font-size:.8rem;color:#c0d1d7}
+.summary-detail strong{color:#fff;font-size:.88rem}
+.maps-link{grid-column:1/-1;font-size:.8rem;font-weight:600;color:#c4e3df;padding-top:9px;border-top:1px solid #47616e;display:flex;justify-content:space-between;gap:10px;text-underline-offset:4px}
+.maps-link:hover{text-decoration:underline}
+.review-feature{display:grid;grid-template-columns:150px 1fr;gap:32px;border-block:1px solid #47616e;padding:30px 0;margin-bottom:28px;align-items:center}
+.feature-mark{display:grid;justify-items:center;gap:10px;text-align:center;border-right:1px solid #47616e;padding:15px 24px 15px 0}
+.feature-mark img{width:77px;height:80px;object-fit:contain}
+.feature-mark span{font-size:.65rem;line-height:1.4;letter-spacing:.17em;color:#bedbd9;font-weight:600}
+.review-feature figure{margin:0;max-width:820px}
+.review-feature blockquote{font-size:clamp(1.18rem,2.35vw,1.68rem);line-height:1.5;font-weight:500;letter-spacing:-.02em;margin:11px 0 19px;color:#f2f7f6}
+.review-feature figcaption,.home-review-grid figcaption{display:flex;align-items:center;gap:10px;color:#fff;font-size:.84rem}
+.review-feature figcaption>span:last-child,.home-review-grid figcaption>span:last-child{display:grid;gap:1px}
+.review-feature figcaption small,.home-review-grid figcaption small{font-size:.72rem;color:#b7cbd1;font-weight:400}
+.home-review-grid{gap:24px}
+.home-review-grid figure{border-top:0;border-left:1px solid #47616e;padding:5px 0 0 19px}
+.home-review-grid blockquote{font-size:.96rem;line-height:1.7;margin:13px 0 20px}
+.more-reviews{margin-top:25px;border-top:1px solid #47616e}
+.more-reviews summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:14px 0;color:#d1e9e6;font-size:.9rem;font-weight:600}
+.more-reviews summary::-webkit-details-marker{display:none}
+.more-reviews[open] summary span{transform:rotate(45deg)}
+.more-reviews[open] .home-review-grid{margin:10px 0 20px}
+.crest-home .rating-asof{font-size:.7rem;color:#b3c5cc;margin-top:16px}
+.home-close{position:relative;isolation:isolate;overflow:hidden}
+.home-close:before{right:-55px;bottom:-100px;opacity:.24}
+@media(max-width:760px){.crest-home .home-hero h1{font-size:clamp(2.75rem,8.6vw,4.3rem)}.hero-rating{gap:6px;font-size:.78rem;margin-top:16px}.hero-stars{font-size:.9rem;letter-spacing:.5px}.rating-google{padding-right:6px}.hero-signature img{width:32px;height:34px}.proof-inner svg{width:25px;height:25px}.about-caption img{width:74px;height:74px}.review-heading{grid-template-columns:1fr;gap:20px}.review-rating-summary{width:fit-content;max-width:100%;min-width:0}.review-feature{grid-template-columns:1fr;gap:0;padding:22px 0}.feature-mark{display:none}.home-review-grid figure{padding:4px 0 4px 14px}.home-review-grid blockquote{margin:9px 0 14px}.hero-signature{bottom:15px}.home-hero-inner{padding-bottom:90px}}
+@media(max-width:390px){.crest-home .home-hero h1{font-size:2.6rem}.rating-count{white-space:nowrap}.hero-rating{font-size:.74rem}.hero-signature{gap:7px}.proof-inner svg{width:23px;height:23px}.home-heading .home-kicker:after,.home-about-copy .home-kicker:after,.home-area-grid .home-kicker:after,.home-faq-grid .home-kicker:after{width:38px;margin-left:8px}}

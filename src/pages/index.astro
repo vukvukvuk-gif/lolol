@@ -10,10 +10,44 @@ const services = [
   {name:"Post-construction cleaning",description:"Remove dust and residue after a renovation or build.",type:"commercial"},
 ];
 const reviews = [
-  {name:"Marie C",quote:"Taylor is super sweet and always does a great detailed job!"},
-  {name:"Howard Ritchie",quote:"My condo looks amazing every time Gordana is here. She’s very trustworthy and is a Happy Smart Person."},
-  {name:"Joseph Acquafredda",quote:"Great customer service they go above and beyond to do a good job. Save yourself a headache and get it done right!"},
+  {
+    "name": "Beth Blauth",
+    "quote": "I have worked with Gordana for many years. She has cleaned several of my primary properties & my rentals. She has cleaned my clients’ homes and I have recommended to many friends.",
+    "excerpt": true
+  },
+  {
+    "name": "Maria B",
+    "quote": "They are awesome and very diligent when cleaning. Trustworthy, punctual and white glove finish. We really love them.",
+    "excerpt": false
+  },
+  {
+    "name": "Gil Darves",
+    "quote": "Very reliable and dependable. The service and the team are top-notch.",
+    "excerpt": true
+  },
+  {
+    "name": "Dede MacTaggart",
+    "quote": "First time I met Gordana I knew she would fit right in. She is as much interested in knowing the family as well as the home. She does a fantastic job and always here as scheduled. She was recommended to me and I highly recommend her to anyone else. I am very happy with the way she cares for my home.",
+    "excerpt": false
+  },
+  {
+    "name": "Susie Trumpey",
+    "quote": "Mrs G leaves your home sparking and your floors shining! I would highly recommend this company!",
+    "excerpt": false
+  },
+  {
+    "name": "Danielius G",
+    "quote": "Perfect service!!!",
+    "excerpt": false
+  },
+  {
+    "name": "Howard Ritchie",
+    "quote": "My condo looks amazing every time Gordana is here. She’s very trustworthy and is a Happy Smart Person.",
+    "excerpt": false
+  }
 ];
+const googleRating = { score: "4.9", count: 30, asOf: "2026-11-30", url: "https://www.google.com/maps/search/?api=1&query=Royal%20Crest%20Cleaning%20St%20Petersburg%20FL%20727%20280%206338" };
+const [featuredReview, ...otherReviews] = reviews;
 const faq = [
   ["Do you bring your own supplies and equipment?","Yes. Our team brings the supplies and standard equipment needed for your cleaning. Let us know about product preferences, allergies or sensitivities."],
   ["Do I need to be home during the cleaning?","No. Many clients arrange access in advance. We can discuss the best option for your property when we confirm your appointment."],
@@ -35,40 +69,43 @@ const schema = {"@context":"https://schema.org","@type":"LocalBusiness","@id":"h
       <div class="wrap home-hero-inner">
         <div class="home-hero-copy">
           <p class="home-location"><span></span> ST. PETERSBURG, FL &amp; PINELLAS COUNTY</p>
-          <h1 id="home-title">A cleaner space.<br/>A better day.</h1>
-          <p>Professional residential and commercial cleaning, delivered with the care of a local, family-owned team.</p>
+          <h1 id="home-title">Professional cleaning.<br/><span>Personal care.</span></h1>
+          <p>Residential and commercial cleaning in St. Petersburg and Pinellas County. Local people, reliable service, and care in every detail.</p>
+          <a class="hero-rating" href="#reviews" aria-label={googleRating.score + " out of 5 on Google, " + googleRating.count + " reviews. Read customer testimonials."}>
+            <span class="rating-google" aria-hidden="true">Google</span><span class="hero-stars" aria-hidden="true">★★★★★</span><span><strong>{googleRating.score}/5</strong> <span class="rating-count">· {googleRating.count} reviews</span></span><span class="rating-arrow" aria-hidden="true">↘</span>
+          </a>
           <div class="home-actions">
             <a class="button home-primary" href="/landing">Get my free quote <span aria-hidden="true">↗</span></a>
             <a class="home-hero-link" href="#services">Explore services <span aria-hidden="true">↓</span></a>
           </div>
         </div>
-        <div class="hero-signature"><span></span> ROYAL CREST CLEANING<br/><small>Homes. Businesses. Peace of mind.</small></div>
+        <div class="hero-signature"><img src="/royal-crest/brand/crest-light.svg" alt="" width="52" height="54"/><div>ROYAL CREST CLEANING<br/><small>Locally owned · St. Petersburg, FL</small></div></div>
       </div>
     </section>
     <div class="home-proof">
       <div class="wrap proof-inner">
-        <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 6v6c0 5-4 8-8 10-4-2-8-5-8-10V6z M8 12l3 3 5-5"/></svg> Licensed &amp; insured</span>
-        <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3z M9 20v-7h6v7"/></svg> Family-owned &amp; local</span>
-        <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14l-1 12H6z M9 9V4h6v5 M12 2v2"/></svg> Supplies included</span>
-        <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg> Satisfaction guarantee</span>
+        <span><svg viewBox="0 0 48 48" aria-hidden="true"><use href="/royal-crest/brand/trust-icons.svg#shield"/></svg>Licensed &amp; insured</span>
+        <span><svg viewBox="0 0 48 48" aria-hidden="true"><use href="/royal-crest/brand/trust-icons.svg#home"/></svg>Family-owned &amp; local</span>
+        <span><svg viewBox="0 0 48 48" aria-hidden="true"><use href="/royal-crest/brand/trust-icons.svg#supplies"/></svg>Supplies included</span>
+        <span><svg viewBox="0 0 48 48" aria-hidden="true"><use href="/royal-crest/brand/trust-icons.svg#promise"/></svg>Satisfaction guarantee</span>
       </div>
     </div>
     <section class="home-section home-services" id="services">
       <div class="wrap">
-        <div class="home-heading"><div><p class="home-kicker">01 — OUR SERVICES</p><h2>Every space.<br/>The right clean.</h2></div><p>From everyday upkeep to a fresh start, we take care of the details so you can focus on what matters.</p></div>
+        <div class="home-heading"><div><p class="home-kicker">Our services</p><h2>Cleaning for homes<br/>and businesses.</h2></div><p>From everyday upkeep to a fresh start, we take care of the details so you can focus on what matters.</p></div>
         <div class="home-service-grid">
           <article class="home-service">
-            <div class="home-service-photo"><img src="/images/services/regular-maintenance.png" alt="Residential cleaning service" loading="lazy" width="720" height="420"/><span>01 / Residential</span></div>
+            <div class="home-service-photo"><img src="/images/services/regular-maintenance.png" alt="Residential cleaning service" loading="lazy" width="720" height="420"/><span>Residential</span></div>
             <div class="home-service-content">
-              <h3>For your home.</h3><p>Come home to a space that feels refreshed, comfortable and truly cared for.</p>
+              <h3>Residential cleaning</h3><p>Come home to a space that feels refreshed, comfortable and truly cared for.</p>
               <ul>{services.filter(s=>s.type==="residential").map(s=><li><span>{s.name}</span><small>{s.description}</small></li>)}</ul>
               <a class="home-line-link" href="/landing">Get a residential quote <span aria-hidden="true">↗</span></a>
             </div>
           </article>
           <article class="home-service">
-            <div class="home-service-photo"><img src="/landing-assets/office.png" alt="Clean and welcoming commercial workspace" loading="lazy" width="720" height="420"/><span>02 / Commercial</span></div>
+            <div class="home-service-photo"><img src="/landing-assets/office.png" alt="Clean and welcoming commercial workspace" loading="lazy" width="720" height="420"/><span>Commercial</span></div>
             <div class="home-service-content">
-              <h3>For your business.</h3><p>Make a lasting impression with a clean, welcoming workplace for your team and customers.</p>
+              <h3>Commercial cleaning</h3><p>Make a lasting impression with a clean, welcoming workplace for your team and customers.</p>
               <ul>{services.filter(s=>s.type==="commercial").map(s=><li><span>{s.name}</span><small>{s.description}</small></li>)}<li><span>Flexible schedules</span><small>One-time or recurring cleaning tailored to your business needs.</small></li></ul>
               <a class="home-line-link" href="/landing">Get a commercial quote <span aria-hidden="true">↗</span></a>
             </div>
@@ -78,8 +115,8 @@ const schema = {"@context":"https://schema.org","@type":"LocalBusiness","@id":"h
     </section>
     <section id="about" class="home-about">
       <div class="wrap home-about-grid">
-        <div class="home-about-photo"><img src="/images/services/deep-cleaning.png" alt="Attention to detail during a deep clean" loading="lazy" width="720" height="620"/><div class="about-caption"><span>THE ROYAL CREST STANDARD</span><p>Care in the details.</p></div></div>
-        <div class="home-about-copy"><p class="home-kicker">02 — MEET ROYAL CREST</p><h2>Local people.<br/>Personal service.</h2><p>We're a family-owned cleaning company serving St. Petersburg and the surrounding Pinellas communities. We believe a clean space should bring peace of mind, not another item on your to-do list.</p><p>We bring our supplies, respect your space, and make the process straightforward. That's the Royal Crest difference.</p>
+        <div class="home-about-photo"><img src="/images/services/deep-cleaning.png" alt="Attention to detail during a deep clean" loading="lazy" width="720" height="620"/><div class="about-caption"><img src="/royal-crest/brand/standard-seal.svg" width="118" height="118" loading="lazy" alt="The Royal Crest Standard"/><p>Care in the details.</p></div></div>
+        <div class="home-about-copy"><p class="home-kicker">Meet Royal Crest</p><h2>A local team<br/>you can rely on.</h2><p>We're a family-owned cleaning company serving St. Petersburg and the surrounding Pinellas communities. We believe a clean space should bring peace of mind, not another item on your to-do list.</p><p>We bring our supplies, respect your space, and make the process straightforward. That's the Royal Crest difference.</p>
           <div class="home-about-facts"><div><strong>7 days</strong><span>Available every week</span></div><div><strong>24 hours</strong><span>To report a cleaning concern</span></div></div>
           <a class="home-line-link" href="/landing">Let us take care of the clean <span aria-hidden="true">↗</span></a>
           <button type="button" class="film-button home-line-link" id="brand-film" hidden>Watch our brand film <span aria-hidden="true">▶</span></button>
@@ -88,7 +125,7 @@ const schema = {"@context":"https://schema.org","@type":"LocalBusiness","@id":"h
       </div>
     </section>
     <section class="home-section home-process" aria-labelledby="process-title"><div class="wrap">
-      <div class="home-heading"><div><p class="home-kicker">03 — HOW IT WORKS</p><h2 id="process-title">Clean starts here.</h2></div><p>Three simple steps to a space you'll love coming back to.</p></div>
+      <div class="home-heading"><div><p class="home-kicker">How it works</p><h2 id="process-title">Booking made simple.</h2></div><p>Three simple steps to a space you'll love coming back to.</p></div>
       <ol class="process-grid">
         <li><span>01</span><h3>Tell us what you need.</h3><p>Request a free quote with your contact information and property details.</p></li>
         <li><span>02</span><h3>We make a plan.</h3><p>Our team gets in touch to discuss your cleaning needs, estimate and schedule.</p></li>
@@ -96,19 +133,32 @@ const schema = {"@context":"https://schema.org","@type":"LocalBusiness","@id":"h
       </ol>
       <a class="home-line-link" href="/landing">Get started with a free quote <span aria-hidden="true">↗</span></a>
     </div></section>
-    <section id="reviews" class="home-reviews home-section"><div class="wrap">
-      <div class="home-heading"><div><p class="home-kicker">04 — CLIENT REVIEWS</p><h2>Good work.<br/>Kind words.</h2></div><p>From the people who have welcomed our team into their homes and businesses.</p></div>
-      <div class="home-review-grid">{reviews.map(r=><figure><span class="home-stars" aria-label="5 stars">★★★★★</span><blockquote>“{r.quote}”</blockquote><figcaption><span class="review-initial" aria-hidden="true">{r.name.charAt(0)}</span><strong>{r.name}</strong></figcaption></figure>)}</div>
+    <section id="reviews" class="home-reviews home-section" aria-labelledby="review-title"><div class="wrap">
+      <div class="review-heading">
+        <div><p class="home-kicker">Customer reviews</p><h2 id="review-title">Care that earns<br/>your trust.</h2><p class="review-intro">Hear from the people who trust Royal Crest with their homes, rentals and properties.</p></div>
+        <div class="review-rating-summary">
+          <span class="review-score">{googleRating.score}<small>/5</small></span>
+          <div class="summary-detail"><span class="home-stars" aria-hidden="true">★★★★★</span><strong>Google rating</strong><span>{googleRating.count} reviews</span></div>
+          <a href={googleRating.url} target="_blank" rel="noopener noreferrer" class="maps-link">Find us on Google Maps <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+      <div class="review-feature">
+        <div class="feature-mark" aria-hidden="true"><img src="/royal-crest/brand/crest-light.svg" width="104" height="108" alt=""/><span>ROYAL CREST<br/>CLEANING</span></div>
+        <figure><span class="home-stars" aria-label="5 stars">★★★★★</span><blockquote>“{featuredReview.quote}…”</blockquote><figcaption><span class="review-initial" aria-hidden="true">{featuredReview.name.charAt(0)}</span><span><strong>{featuredReview.name}</strong><small>Google review · excerpt</small></span></figcaption></figure>
+      </div>
+      <div class="home-review-grid">{otherReviews.slice(0,3).map(r=><figure><span class="home-stars" aria-label="5 stars">★★★★★</span><blockquote>“{r.quote}{r.excerpt ? "…" : ""}”</blockquote><figcaption><span class="review-initial" aria-hidden="true">{r.name.charAt(0)}</span><span><strong>{r.name}</strong><small>Google review{r.excerpt ? " · excerpt" : ""}</small></span></figcaption></figure>)}</div>
+      <details class="more-reviews"><summary>More customer reviews <span aria-hidden="true">+</span></summary><div class="home-review-grid">{otherReviews.slice(3).map(r=><figure><span class="home-stars" aria-label="5 stars">★★★★★</span><blockquote>“{r.quote}”</blockquote><figcaption><span class="review-initial" aria-hidden="true">{r.name.charAt(0)}</span><span><strong>{r.name}</strong><small>Google review</small></span></figcaption></figure>)}</div></details>
+      <p class="rating-asof">Rating and review count as of November 30, 2026.</p>
     </div></section>
     <section id="areas" class="home-section home-areas"><div class="wrap home-area-grid">
-      <div><p class="home-kicker">05 — SERVICE AREA</p><h2>Close to home.</h2><p>Serving St. Petersburg and neighboring Pinellas communities with residential and commercial cleaning.</p><a class="home-line-link" href="/landing">Check your ZIP code <span aria-hidden="true">↗</span></a></div>
+      <div><p class="home-kicker">Service area</p><h2>Close to home.</h2><p>Serving St. Petersburg and neighboring Pinellas communities with residential and commercial cleaning.</p><a class="home-line-link" href="/landing">Check your ZIP code <span aria-hidden="true">↗</span></a></div>
       <ul>{serviceAreas.map(a=><li><a href={"/areas/"+a.slug}>{a.name}<span aria-hidden="true">↗</span></a></li>)}</ul>
     </div></section>
     <section id="faq" class="home-section home-faq"><div class="wrap home-faq-grid">
-      <div><p class="home-kicker">06 — GOOD TO KNOW</p><h2>Questions?<br/>We've got answers.</h2><p>Prefer to speak to someone? <a href="tel:+17272806338">Call (727) 280-6338.</a></p></div>
+      <div><p class="home-kicker">Frequently asked questions</p><h2>Good to know.</h2><p>Prefer to speak to someone? <a href="tel:+17272806338">Call (727) 280-6338.</a></p></div>
       <div class="faq-list">{faq.map(([q,a])=><details><summary>{q}<span aria-hidden="true">+</span></summary><p>{a}</p></details>)}</div>
     </div></section>
-    <section class="home-close"><div class="wrap home-close-inner"><div><p class="home-kicker">MAKE ROOM FOR WHAT MATTERS</p><h2>Ready for a fresh start?</h2><p>Tell us about your space. We'll take it from there.</p></div><a class="button home-primary" href="/landing">Get my free quote <span aria-hidden="true">↗</span></a></div></section>
+    <section class="home-close"><div class="wrap home-close-inner"><div><p class="home-kicker">Royal Crest Cleaning</p><h2>Ready for a fresh start?</h2><p>Tell us about your space. We'll take it from there.</p></div><a class="button home-primary" href="/landing">Get my free quote <span aria-hidden="true">↗</span></a></div></section>
   </main>
   <script is:inline src="/royal-crest/brand-film.js" type="module"></script>
 </RoyalLayout>
