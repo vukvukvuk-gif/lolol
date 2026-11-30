@@ -1,4 +1,5 @@
 import { createPublicKey, verify } from 'node:crypto';
+import { isManualCustomerAction, handleManualCustomer } from './discord-manual-customer.mjs';
 import { createCustomerCard } from './discord-customer.mjs';
 import { isScheduleAction, handleScheduleInteraction } from './discord-schedule.mjs';
 
@@ -59,6 +60,7 @@ export async function handleDiscordInteraction(request, config, fetcher = fetch,
     let i;
     try { i = JSON.parse(raw.toString('utf8')); } catch { return reply({ error: 'Invalid JSON' }, 400); }
     if (i?.type === 1) return reply({ type: 1 });
+    if (isManualCustomerAction(i)) return handleManualCustomer(i, config, fetcher, now, permitted(i.member, config));
     if (isScheduleAction(i)) return handleScheduleInteraction(i, config, fetcher, now, permitted(i.member, config));
     if (i?.type !== 3 || i.data?.component_type !== 2) return privateReply('Unsupported interaction.');
     if (!actionsEnabled(config)) return privateReply('Lead actions are not enabled yet.');
