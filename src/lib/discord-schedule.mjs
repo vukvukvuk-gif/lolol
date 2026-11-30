@@ -387,11 +387,33 @@ async function bulkCustomerPage(c,f,client,now,before=null,mode='upgrade'){
 export async function handleScheduleInteraction(i,c,f=fetch,now=Date.now(),authorized=false){
  if(!configured(c))return ephemeral('Scheduling is not enabled or configured.');
  if(!authorized||!snow(i.guild_id)||!snow(i.application_id))return ephemeral('You do not have permission to manage the schedule.');
- const action=i.data.custom_id,msg=i.message;
+ const action=i.data.custom_id;
  const fromCustomer=action.startsWith('rcc:schedule:customer:');
+ const channel=i.channel_id??i.channel?.id;
+ if(i.channel_id&&i.channel?.id&&i.channel_id!==i.channel.id)return ephemeral('Interaction channel mismatch.');
+ const target=fromCustomer?c.DISCORD_CUSTOMERS_CHANNEL_ID:c.DISCORD_SCHEDULE_CHANNEL_ID;
+ if(channel!==target)return ephemeral('This is not the configured scheduling channel.');
+ let msg=i.message;
+ // Discord modal submissions can omit source message data. Resolve the exact
+ // server-issued message ID from the signed custom ID, never a user form field.
+ if(i.type===5){
+  const match=/^rcc:schedule:(?:customer:)?(?:submit|visit|contact-submit):(\d{17,20})(?::|$)/.exec(action);
+  if(!match)return ephemeral('Invalid scheduling form reference.');
+  const sourceId=match[1];
+  if(!fromCustomer&&c.DISCORD_SCHEDULE_MESSAGE_ID&&sourceId!==c.DISCORD_SCHEDULE_MESSAGE_ID)return ephemeral('Schedule message ID mismatch. Open the configured pinned schedule.');
+  if(msg?.id&&msg.id!==sourceId)return ephemeral('Scheduling form source message mismatch.');
+  if(!msg?.id||!msg.author||!msg.embeds?.length||!msg.channel_id){
+   try{
+    const response=await call(f,API+'/channels/'+target+'/messages/'+sourceId,{headers:botHeaders(c)},1200);
+    if(!response.ok)return ephemeral('Could not verify original scheduling message. Reopen the form.');
+    msg=await response.json();
+    if(msg?.id!==sourceId)return ephemeral('Scheduling form source message mismatch.');
+   }catch{return ephemeral('Could not verify original scheduling message. Reopen the form.')}
+  }
+ }
  let customerName,customerAction=null;
  if(fromCustomer){
-  if(!snow(c.DISCORD_CUSTOMERS_CHANNEL_ID)||i.channel_id!==c.DISCORD_CUSTOMERS_CHANNEL_ID||!snow(c.DISCORD_SCHEDULE_MESSAGE_ID)||!snow(msg?.id)||msg.channel_id!==i.channel_id||msg.author?.id!==i.application_id||msg.author?.bot!==true)return ephemeral('This is not an authorized customer card, or the permanent schedule is not configured.');
+  if(!snow(c.DISCORD_CUSTOMERS_CHANNEL_ID)||channel!==c.DISCORD_CUSTOMERS_CHANNEL_ID||!snow(c.DISCORD_SCHEDULE_MESSAGE_ID)||!snow(msg?.id)||msg.channel_id!==channel||msg.author?.id!==i.application_id||msg.author?.bot!==true)return ephemeral('This is not an authorized customer card, or the permanent schedule is not configured.');
   const card=msg.embeds?.find(e=>e.title==='Customer Card'&&e.footer?.text==='Royal Crest Cleaning • Customer Management'&&e.fields?.some(f=>f.name==='Lead Reference'));
   customerName=clean(card?.fields?.find(f=>f.name==='Customer Name')?.value);
   if(!customerName||customerName==='Not provided')return ephemeral('Customer name is missing from this card.');
@@ -404,9 +426,14 @@ export async function handleScheduleInteraction(i,c,f=fetch,now=Date.now(),autho
   if(i.type===3&&['rcc:schedule:customer:refresh','rcc:schedule:customer:history'].includes(action))customerAction=action.split(':').at(-1);
   else if(i.type===5&&action==='rcc:schedule:customer:contact-submit:'+msg.id)customerAction='contact';
   else if(i.type!==5||!action.startsWith('rcc:schedule:customer:submit:'+msg.id+':'))return ephemeral('Unknown customer booking action.');
- }else if(i.channel_id!==c.DISCORD_SCHEDULE_CHANNEL_ID)return ephemeral('You do not have permission to manage the schedule.');
- const trustedMessage=msg&&snow(msg.id)&&msg.channel_id===i.channel_id&&msg.author?.id===i.application_id&&msg.author?.bot===true&&msg.embeds?.[0]?.footer?.text?.startsWith('RCC schedule v1')&&(!c.DISCORD_SCHEDULE_MESSAGE_ID||msg.id===c.DISCORD_SCHEDULE_MESSAGE_ID);
- if(!fromCustomer&&!trustedMessage)return ephemeral('This is not the authorized schedule message.');
+ }
+ if(!fromCustomer){
+  if(!snow(msg?.id))return ephemeral('Schedule source message missing.');
+  if(c.DISCORD_SCHEDULE_MESSAGE_ID&&msg.id!==c.DISCORD_SCHEDULE_MESSAGE_ID)return ephemeral('Schedule message ID mismatch. Open the configured pinned schedule.');
+  if(msg.channel_id!==channel)return ephemeral('Schedule source channel mismatch.');
+  if(msg.author?.id!==i.application_id||msg.author?.bot!==true)return ephemeral('Schedule source bot identity mismatch.');
+  if(!msg.embeds?.[0]?.footer?.text?.startsWith('RCC schedule v1'))return ephemeral('Schedule source format mismatch. Refresh the pinned schedule.');
+ }
  if(i.type===3&&action.startsWith('rcc:schedule:new:')){
   const f=action.slice('rcc:schedule:new:'.length);
   if(f==='v1')return json(modal(msg.id));
@@ -503,6 +530,16 @@ export async function handleScheduleAdmin(request,c,f=fetch,now=Date.now()){
   let body={};
   if(request.headers.get('content-type')?.includes('application/json')){
    try{body=await request.json()}catch{return json({error:'Invalid JSON'},400)}
+  }
+  if(body?.diagnoseSchedule===true){
+   const expected=c.DISCORD_SCHEDULE_MESSAGE_ID||null;
+   const supplied=body.messageId??null;
+   if(supplied!==null&&!snow(supplied))return json({error:'Invalid message ID'},400);
+   if(!snow(expected))return json({ok:false,stage:'SCHEDULE_MESSAGE_ID_NOT_CONFIGURED',configuredMessageId:expected===null?null:'invalid'},409);
+   const headers=botHeaders(c);
+   const bot=await checkedJson(await checkedResponse(f,API+'/users/@me',{headers},'DISCORD_BOT_IDENTITY'),'DISCORD_BOT_IDENTITY');
+   const m=await checkedJson(await checkedResponse(f,API+'/channels/'+c.DISCORD_SCHEDULE_CHANNEL_ID+'/messages/'+expected,{headers},'DISCORD_READ_MESSAGE'),'DISCORD_READ_MESSAGE');
+   return json({ok:true,configuredMessageId:expected,suppliedMessageMatches:supplied===null?null:supplied===expected,channelMatches:m.channel_id===c.DISCORD_SCHEDULE_CHANNEL_ID,botMatches:m.author?.id===bot.id&&m.author?.bot===true,formatMatches:!!m.embeds?.[0]?.footer?.text?.startsWith('RCC schedule v1')});
   }
   if(body&&Object.hasOwn(body,'customerCards')){
    if(!snow(c.DISCORD_CUSTOMERS_CHANNEL_ID)||!snow(c.DISCORD_SCHEDULE_MESSAGE_ID))return json({error:'Set customer channel and permanent schedule message ID'},503);
