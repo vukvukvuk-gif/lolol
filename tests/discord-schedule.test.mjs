@@ -159,3 +159,23 @@ test('customer card booking opens a prefilled modal only in the configured chann
  assert.equal((await(await handleScheduleInteraction(event,c,noFetch,now,false)).json()).type,4);
  assert.equal((await(await handleScheduleInteraction({...event,channel_id:id},c,noFetch,now,true)).json()).type,4);
 });
+
+test('admin upgrades only a recognized bot-owned customer card without changing embed data',async()=>{
+ const customerChannel='323456789012345678',cardId='423456789012345678';
+ const c={...config,DISCORD_CUSTOMERS_CHANNEL_ID:customerChannel,DISCORD_SCHEDULE_MESSAGE_ID:id,DISCORD_SCHEDULE_ADMIN_SECRET:'x'.repeat(40)};
+ const req=()=>new Request('https://example.com/api/discord-schedule',{method:'POST',headers:{authorization:'Bearer '+c.DISCORD_SCHEDULE_ADMIN_SECRET,'content-type':'application/json'},body:JSON.stringify({upgradeCustomerCard:cardId})});
+ const card={id:cardId,channel_id:customerChannel,author:{id,bot:true},embeds:[{title:'Customer Card',footer:{text:'Royal Crest Cleaning • Customer Management'},fields:[{name:'Customer Name',value:'Example'},{name:'Lead Reference',value:'test'}]}]};
+ let writes=0;
+ const mock=(message)=>async(url,opts)=>{
+  if(url.endsWith('/users/@me'))return Response.json({id,bot:true});
+  assert.match(url,new RegExp('/'+customerChannel+'/messages/'+cardId+'$'));
+  if(opts.method==='PATCH'){
+   writes++;const p=JSON.parse(opts.body);assert.equal(p.embeds,undefined);assert.equal(p.content,undefined);assert.equal(p.components[0].components[0].options.length,5);
+   return Response.json({...message,components:p.components});
+  }
+  return Response.json(message);
+ };
+ assert.equal((await(await handleScheduleAdmin(req(),c,mock(card),now)).json()).upgraded,true);assert.equal(writes,1);
+ assert.equal((await handleScheduleAdmin(req(),c,mock({...card,author:{id:cardId,bot:true}}),now)).status,409);assert.equal(writes,1);
+ assert.equal((await handleScheduleAdmin(req(),{...c,DISCORD_SCHEDULE_MESSAGE_ID:undefined},noFetch,now)).status,503);
+});
