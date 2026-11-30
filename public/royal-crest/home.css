@@ -250,3 +250,9 @@
  .hero-signature img{width:36px;height:38px}
 }
 @media(max-width:390px){.review-position{margin-right:0}.review-controls{gap:5px}.review-carousel-label{letter-spacing:.03em}.proof-inner>span{font-size:.69rem}}
+
+/* Keep hero texture subtle and independent of the readability overlay. */
+.crest-home .home-hero:after{background:linear-gradient(90deg,#164c51f5 0%,#205f63ed 31%,#226b7090 66%,#226b7020 100%);z-index:-1}
+.crest-home .home-hero:before{content:"";position:absolute;inset:0;background:url('/royal-crest/brand/wing-texture.svg') right bottom/min(82vw,1100px) auto no-repeat;opacity:.22;pointer-events:none;z-index:0}
+.crest-home .home-hero-inner{z-index:1}
+@media(max-width:760px){.crest-home .home-hero:after{background:linear-gradient(90deg,#164c51f0,#226b70b5)}.crest-home .home-hero:before{background-size:700px auto;opacity:.14}}
