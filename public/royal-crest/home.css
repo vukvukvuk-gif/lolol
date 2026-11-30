@@ -258,3 +258,24 @@
 /* Final quote banner is intentionally a solid deep teal surface. */
 .crest-home .home-close{background:#226b70}
 .crest-home .home-close::before{content:none;background:none;animation:none;transform:none}
+
+/* Coastal Flow v7: quiet two-tone surfaces beneath the existing animated waves.
+   The photograph and readability overlay remain separate from the moving motif.
+   Solid closing CTA and white sections deliberately excluded. */
+.crest-home .home-about,.crest-home .home-faq {
+  background:linear-gradient(115deg,#f0f7f4 0%,#dcebe7 100%);
+}
+.crest-home .home-reviews {
+  background:linear-gradient(115deg,#1c6065 0%,#28777b 100%);
+}
+.home-theme .site-footer {
+  background:linear-gradient(115deg,#e7f1ee 0%,#d2e5e1 100%);
+}
+.crest-home .home-hero:after {
+  background:linear-gradient(90deg,#164c51f5 0%,#226b70ed 31%,#226b7090 66%,#226b7020 100%);
+}
+@media(max-width:760px){
+  .crest-home .home-hero:after {
+    background:linear-gradient(90deg,#164c51f0 0%,#226b70b5 100%);
+  }
+}

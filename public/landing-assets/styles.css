@@ -100,3 +100,12 @@ footer :focus-visible{outline-color:#226b70}
 /* Landing footer is intentionally a solid coastal teal surface. */
 footer{background:#e0eeeb}
 footer::before{content:none;background:none;animation:none;transform:none}
+
+/* Coastal Flow v7: matching two-tone background on the existing textured sections.
+   Preserve original campaign photograph, form geometry, and solid footer. */
+.landing-theme main > .hero {
+  background:linear-gradient(115deg,#164c51ed 0%,#226b70bc 100%),url('/landing-assets/hero-clean-home.jpg') center 55%/cover;
+}
+.landing-theme main > .faq {
+  background:linear-gradient(115deg,#f0f7f4 0%,#dcebe7 100%);
+}
