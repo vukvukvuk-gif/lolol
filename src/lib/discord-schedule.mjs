@@ -9,6 +9,26 @@ const ephemeral=content=>json({type:4,data:{content,flags:64,allowed_mentions:{p
 const formatter=new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const fail=m=>{throw Error(m)};
 let cache;
+class ScheduleError extends Error {
+ constructor(stage,status=null,providerCode=null){super(stage);this.stage=stage;this.status=status;this.providerCode=providerCode;}
+}
+async function checkedResponse(f,url,options,stage){
+ let r;
+ try{r=await call(f,url,options)}catch{throw new ScheduleError(stage+'_NETWORK')}
+ if(!r.ok){
+  let providerCode=null;
+  try{const b=await r.json();if(Number.isSafeInteger(b?.code))providerCode=b.code;else if(Number.isSafeInteger(b?.error?.code))providerCode=b.error.code}catch{}
+  throw new ScheduleError(stage,r.status,providerCode);
+ }
+ return r;
+}
+async function checkedJson(r,stage){
+ try{return await r.json()}catch{throw new ScheduleError(stage+'_INVALID_RESPONSE')}
+}
+function diagnostics(error){
+ return error instanceof ScheduleError?{stage:error.stage,upstreamStatus:error.status,providerCode:error.providerCode}:{stage:'UNEXPECTED_INTERNAL_ERROR'};
+}
+
 
 const frequencies={
  once:{label:'One-time'},
@@ -94,16 +114,17 @@ export function buildAgenda(events,now=Date.now()){
 function configured(c){return c.DISCORD_SCHEDULING_ENABLED==='true'&&snow(c.DISCORD_SCHEDULE_CHANNEL_ID)&&!!c.DISCORD_BOT_TOKEN&&!!c.GOOGLE_CALENDAR_ID&&!!c.GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON}
 const call=(f,u,o={},ms=8000)=>f(u,{...o,signal:AbortSignal.timeout(ms)});
 async function token(c,f){
- const creds=JSON.parse(c.GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON);
- if(!creds.client_email||!creds.private_key)fail('Invalid Google service account configuration.');
+ let creds;
+ try{creds=JSON.parse(c.GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON)}catch{throw new ScheduleError('GOOGLE_CREDENTIALS_INVALID_JSON')}
+ if(!creds?.client_email||!creds?.private_key)throw new ScheduleError('GOOGLE_CREDENTIALS_MISSING_FIELDS');
  const cacheKey=createHash('sha256').update(c.GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON).digest('hex');
  if(cache?.key===cacheKey&&cache.expires>Date.now()+60000)return cache.token;
  const iat=Math.floor(Date.now()/1000),enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
  const assertion=enc({alg:'RS256',typ:'JWT'})+'.'+enc({iss:creds.client_email,scope:'https://www.googleapis.com/auth/calendar.events',aud:'https://oauth2.googleapis.com/token',iat,exp:iat+3600});
- const signature=createSign('RSA-SHA256').update(assertion).sign(creds.private_key).toString('base64url');
- const response=await call(f,'https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:assertion+'.'+signature})});
- if(!response.ok)fail('Google authorization failed.');
- const data=await response.json();if(!data.access_token)fail('Google authorization failed.');
+ let signature;
+ try{signature=createSign('RSA-SHA256').update(assertion).sign(creds.private_key).toString('base64url')}catch{throw new ScheduleError('GOOGLE_PRIVATE_KEY_INVALID')}
+ const response=await checkedResponse(f,'https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:assertion+'.'+signature})},'GOOGLE_TOKEN');
+ const data=await checkedJson(response,'GOOGLE_TOKEN');if(!data?.access_token)throw new ScheduleError('GOOGLE_TOKEN_MISSING');
  cache={key:cacheKey,token:data.access_token,expires:Date.now()+Math.min(Number(data.expires_in)||3600,3600)*1000};return cache.token;
 }
 async function google(c,f){
@@ -115,11 +136,11 @@ async function google(c,f){
    const events=[];let page;
    for(let n=0;n<4;n++){
     if(page)query.set('pageToken',page);
-    const response=await call(f,base+'?'+query,{headers});if(!response.ok)fail('Could not read the shared Google Calendar.');
-    const data=await response.json();if(!Array.isArray(data.items))fail('Invalid Google response.');
+    const response=await checkedResponse(f,base+'?'+query,{headers},'GOOGLE_LIST_EVENTS');
+    const data=await checkedJson(response,'GOOGLE_LIST_EVENTS');if(!Array.isArray(data?.items))throw new ScheduleError('GOOGLE_LIST_INVALID_ITEMS');
     events.push(...data.items);page=data.nextPageToken;if(!page)return events;
    }
-   fail('Calendar has too many appointments to summarize safely.');
+   throw new ScheduleError('GOOGLE_LIST_PAGE_LIMIT');
   },
   async create(job){
    const response=await call(f,base+'?sendUpdates=none',{method:'POST',headers,body:JSON.stringify(job)});
@@ -135,16 +156,16 @@ async function google(c,f){
 async function publish(c,f,now,client,messageId){
  const channel=c.DISCORD_SCHEDULE_CHANNEL_ID,base=API+'/channels/'+channel+'/messages';
  const headers={Authorization:'Bot '+c.DISCORD_BOT_TOKEN,'Content-Type':'application/json'};
- const agenda=buildAgenda(await client.list(now),now);
+ const events=await client.list(now);
+ let agenda;try{agenda=buildAgenda(events,now)}catch{throw new ScheduleError('AGENDA_RENDER')}
  if(messageId){
-  if(!snow(messageId))fail('Invalid schedule message ID.');
-  const old=await call(f,base+'/'+messageId,{headers});if(!old.ok)fail('Could not verify schedule message.');
-  const m=await old.json();
-  if(m.channel_id!==channel||!m.author?.bot||!m.embeds?.[0]?.footer?.text?.startsWith('RCC schedule v1'))fail('Not an authorized schedule message.');
+  if(!snow(messageId))throw new ScheduleError('DISCORD_MESSAGE_ID_INVALID');
+  const old=await checkedResponse(f,base+'/'+messageId,{headers},'DISCORD_READ_MESSAGE');
+  const m=await checkedJson(old,'DISCORD_READ_MESSAGE');
+  if(m?.channel_id!==channel||!m.author?.bot||!m.embeds?.[0]?.footer?.text?.startsWith('RCC schedule v1'))throw new ScheduleError('DISCORD_MESSAGE_NOT_RECOGNIZED');
  }else{agenda.nonce='rccsched'+channel.slice(-15);agenda.enforce_nonce=true}
- const r=await call(f,base+(messageId?'/'+messageId:''),{method:messageId?'PATCH':'POST',headers,body:JSON.stringify(agenda)});
- if(!r.ok)fail('Discord schedule update failed.');
- const m=await r.json();if(!snow(m.id)||m.channel_id!==channel)fail('Discord did not confirm schedule delivery.');
+ const r=await checkedResponse(f,base+(messageId?'/'+messageId:''),{method:messageId?'PATCH':'POST',headers,body:JSON.stringify(agenda)},messageId?'DISCORD_UPDATE_MESSAGE':'DISCORD_CREATE_MESSAGE');
+ const m=await checkedJson(r,'DISCORD_WRITE_MESSAGE');if(!snow(m?.id)||m.channel_id!==channel)throw new ScheduleError('DISCORD_WRITE_UNCONFIRMED');
  return m.id;
 }
 function modal(messageId,frequency='once'){
@@ -200,5 +221,9 @@ export async function handleScheduleAdmin(request,c,f=fetch,now=Date.now()){
  try{
   const client=await google(c,f),id=await publish(c,f,now,client,c.DISCORD_SCHEDULE_MESSAGE_ID);
   return json({ok:true,messageId:id,needsMessageId:!c.DISCORD_SCHEDULE_MESSAGE_ID});
- }catch{return json({error:'Could not publish schedule. Check Google sharing, Discord permissions and environment settings.'},502)}
+ }catch(error){
+  const details=diagnostics(error);
+  console.warn('RCC schedule publish failed',JSON.stringify(details));
+  return json({error:'Could not publish schedule',...details},502);
+ }
 }

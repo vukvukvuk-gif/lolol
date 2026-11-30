@@ -56,3 +56,22 @@ test('invalid price on a recurring submission fails before any network request',
  const event={...i,type:5,data:{custom_id:'rcc:schedule:submit:'+id+':weekly',components:Object.entries({customer:'Example',service:'Standard',appointment:'2026-12-02 09:00',minutes:'120',price:'-10'}).map(([custom_id,value])=>({components:[{type:4,custom_id,value}]}))}};
  const r=await(await handleScheduleInteraction(event,config,noFetch,now,true)).json();assert.equal(r.type,4);assert.match(r.data.content,/valid USD price/);
 });
+
+test('admin reports sanitized provider failure stages without leaking credentials',async()=>{
+ const {generateKeyPairSync}=await import('node:crypto');
+ const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+ const c={...config,DISCORD_SCHEDULE_ADMIN_SECRET:'x'.repeat(40),GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON:JSON.stringify({client_email:'fake@example.com',private_key:privateKey.export({type:'pkcs8',format:'pem'})}),DISCORD_SCHEDULE_MESSAGE_ID:id};
+ const req=()=>new Request('https://example.com/api/discord-schedule',{method:'POST',headers:{authorization:'Bearer '+c.DISCORD_SCHEDULE_ADMIN_SECRET}});
+ const mock=stage=>async(url,opts)=>{
+  if(url.includes('oauth2.googleapis.com'))return Response.json({access_token:'secret-token',expires_in:3600});
+  if(url.includes('googleapis.com'))return stage==='google'?Response.json({error:{code:403,message:'PRIVATE'}},{status:403}):Response.json({items:[]});
+  if(opts.method==='PATCH')return Response.json({code:50035,message:'PRIVATE'},{status:400});
+  return stage==='missing'?Response.json({code:10008,message:'PRIVATE'},{status:404}):Response.json({id,channel_id:id,author:{bot:true},embeds:[{footer:{text:'RCC schedule v1'}}]});
+ };
+ for(const [stage,expected,status,providerCode] of [['google','GOOGLE_LIST_EVENTS',403,403],['missing','DISCORD_READ_MESSAGE',404,10008],['bad','DISCORD_UPDATE_MESSAGE',400,50035]]){
+  const r=await handleScheduleAdmin(req(),c,mock(stage),now);
+  assert.equal(r.status,502);const b=await r.json();assert.equal(b.stage,expected);assert.equal(b.upstreamStatus,status);assert.equal(b.providerCode,providerCode);assert.doesNotMatch(JSON.stringify(b),/PRIVATE|secret-token|fake@example/);
+ }
+ const r=await handleScheduleAdmin(req(),{...c,GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON:'{broken'},noFetch,now);
+ assert.equal((await r.json()).stage,'GOOGLE_CREDENTIALS_INVALID_JSON');
+});
