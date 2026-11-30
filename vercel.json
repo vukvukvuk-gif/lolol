@@ -1,3 +1,9 @@
 {
-    "framework": "astro"
+    "framework": "astro",
+    "crons": [
+        {
+            "path": "/api/discord-schedule-cron",
+            "schedule": "0 11 * * *"
+        }
+    ]
 }

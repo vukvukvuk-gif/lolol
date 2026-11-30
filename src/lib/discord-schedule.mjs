@@ -48,12 +48,13 @@ const money=c=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).
 function eventPrice(e){
  // Human-editable description takes precedence. A malformed price is unknown, not zero.
  const description=String(e.description??'').replace(/<br\s*\/?>/gi,'\n').replace(/<\/(?:p|div)>/gi,'\n').replace(/<[^>]*>/g,'');
- const line=description.match(/^\s*Price per visit:\s*([^\r\n]*)/im);
+ const line=[...description.matchAll(/^[ \t]*Price per visit:[ \t]*([^\r\n]*)/gim)].at(-1);
  if(line){try{return priceCents(line[1])}catch{return null}}
  const raw=e.extendedProperties?.private?.rccPriceCents;
  return typeof raw==='string'&&/^\d{1,8}$/.test(raw)?Number(raw):null;
 }
 function eventFrequency(e){
+ if(e.rccSeriesUnavailable)return 'Recurring (series unavailable)';
  if(!e.recurringEventId&&!e.recurrence?.length)return 'One-time';
  const f=frequencyInfo(e.extendedProperties?.private?.rccFrequency);
  if(e.recurrence?.length){
@@ -96,6 +97,20 @@ export function buildJob(values,interactionId,now=Date.now()){
   extendedProperties:{private:{rccInteraction:interactionId,rccFrequency:frequency,...(cents===null?{}:{rccPriceCents:String(cents)})}},visibility:'private'};
 }
 
+const editableEvent=e=>e?.status!=='cancelled'&&typeof e?.id==='string'&&typeof e.etag==='string'&&!!e.etag&&!!e.start?.dateTime&&!!e.end?.dateTime&&!e.attendees?.length&&(!e.eventType||e.eventType==='default')&&!e.locked;
+export const visitKey=e=>createHash('sha256').update(JSON.stringify([e.id,e.etag])).digest('hex').slice(0,32);
+function visitOptions(events){
+ return events.filter(editableEvent).slice(0,25).map(e=>({
+  label:clean(e.summary,100)||'Untitled cleaning',
+  description:clean(formatter.format(new Date(e.start.dateTime))+' Eastern',100),
+  value:visitKey(e)
+ }));
+}
+function manageRows(events){
+ const options=visitOptions(events);
+ if(!options.length)return [];
+ return [['edit','Edit or reschedule one visit'],['cancel','Cancel one visit']].map(([action,placeholder])=>({type:1,components:[{type:3,custom_id:'rcc:schedule:manage:'+action,placeholder,min_values:1,max_values:1,options}]}));
+}
 const controls=()=>[{type:1,components:[{type:2,style:3,label:'Schedule One-time',custom_id:'rcc:schedule:new:v1'},{type:2,style:2,label:'Refresh Calendar',custom_id:'rcc:schedule:refresh:v1'}]},{type:1,components:['weekly','biweekly','fourweekly','monthly'].map(f=>({type:2,style:1,label:frequencies[f].label,custom_id:'rcc:schedule:new:'+f}))}];
 export function buildAgenda(events,now=Date.now()){
  const active=events.filter(e=>e.status!=='cancelled');
@@ -109,7 +124,7 @@ export function buildAgenda(events,now=Date.now()){
   if(lines.length>=25||size+line.length>3700){lines.push('More appointments available in Google Calendar.');break}
   size+=line.length+2;lines.push(line);
  }
- return {allowed_mentions:{parse:[]},embeds:[{title:'Royal Crest Cleaning — Job Schedule',description:lines.join('\n\n')||'No appointments scheduled in the next 14 days.',fields:[{name:'Scheduled visits',value:String(active.length),inline:true},{name:'Known booked revenue',value:money(known.reduce((a,b)=>a+b,0)),inline:true},{name:'Missing prices',value:String(active.length-known.length),inline:true}],color:0xD4AF37,footer:{text:'RCC schedule v1 • Next 14 days • Refresh to sync Google Calendar'},timestamp:new Date(now).toISOString()}],components:controls()};
+ return {allowed_mentions:{parse:[]},embeds:[{title:'Royal Crest Cleaning — Job Schedule',description:lines.join('\n\n')||'No appointments scheduled in the next 14 days.',fields:[{name:'Scheduled visits',value:String(active.length),inline:true},{name:'Known booked revenue',value:money(known.reduce((a,b)=>a+b,0)),inline:true},{name:'Missing prices',value:String(active.length-known.length),inline:true}],color:0xD4AF37,footer:{text:'RCC schedule v1 • Next 14 days • Refresh to sync Google Calendar'},timestamp:new Date(now).toISOString()}],components:[...controls(),...manageRows(active)]};
 }
 function configured(c){return c.DISCORD_SCHEDULING_ENABLED==='true'&&snow(c.DISCORD_SCHEDULE_CHANNEL_ID)&&!!c.DISCORD_BOT_TOKEN&&!!c.GOOGLE_CALENDAR_ID&&!!c.GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON}
 const call=(f,u,o={},ms=8000)=>f(u,{...o,signal:AbortSignal.timeout(ms)});
@@ -142,6 +157,15 @@ async function google(c,f){
    }
    throw new ScheduleError('GOOGLE_LIST_PAGE_LIMIT');
   },
+  async get(eventId){
+   const r=await checkedResponse(f,base+'/'+encodeURIComponent(eventId),{headers},'GOOGLE_GET_EVENT');
+   return checkedJson(r,'GOOGLE_GET_EVENT');
+  },
+  async change(event,patch){
+   const options={method:patch?'PATCH':'DELETE',headers:{...headers,'If-Match':event.etag}};
+   if(patch)options.body=JSON.stringify(patch);
+   await checkedResponse(f,base+'/'+encodeURIComponent(event.id)+'?sendUpdates=none',options,patch?'GOOGLE_EDIT_VISIT':'GOOGLE_CANCEL_VISIT');
+  },
   async create(job){
    const response=await call(f,base+'?sendUpdates=none',{method:'POST',headers,body:JSON.stringify(job)});
    if(response.ok)return;
@@ -157,7 +181,16 @@ async function publish(c,f,now,client,messageId){
  const channel=c.DISCORD_SCHEDULE_CHANNEL_ID,base=API+'/channels/'+channel+'/messages';
  const headers={Authorization:'Bot '+c.DISCORD_BOT_TOKEN,'Content-Type':'application/json'};
  const events=await client.list(now);
- let agenda;try{agenda=buildAgenda(events,now)}catch{throw new ScheduleError('AGENDA_RENDER')}
+ // Resolve actual recurrence from the series master, not stale creation metadata.
+ const masters=[...new Set(events.map(e=>e.recurringEventId).filter(Boolean))];
+ const series=new Map();
+ for(let n=0;n<Math.min(masters.length,32);n+=8){
+  await Promise.all(masters.slice(n,n+8).map(async id=>{
+   try{const e=await client.get(id);series.set(id,e.recurrence||[])}catch{series.set(id,null)}
+  }));
+ }
+ const display=events.map(e=>e.recurringEventId?{...e,recurrence:series.get(e.recurringEventId)||[],rccSeriesUnavailable:!series.get(e.recurringEventId)?.length}:e);
+ let agenda;try{agenda=buildAgenda(display,now)}catch{throw new ScheduleError('AGENDA_RENDER')}
  if(messageId){
   if(!snow(messageId))throw new ScheduleError('DISCORD_MESSAGE_ID_INVALID');
   const old=await checkedResponse(f,base+'/'+messageId,{headers},'DISCORD_READ_MESSAGE');
@@ -167,6 +200,44 @@ async function publish(c,f,now,client,messageId){
  const r=await checkedResponse(f,base+(messageId?'/'+messageId:''),{method:messageId?'PATCH':'POST',headers,body:JSON.stringify(agenda)},messageId?'DISCORD_UPDATE_MESSAGE':'DISCORD_CREATE_MESSAGE');
  const m=await checkedJson(r,'DISCORD_WRITE_MESSAGE');if(!snow(m?.id)||m.channel_id!==channel)throw new ScheduleError('DISCORD_WRITE_UNCONFIRMED');
  return m.id;
+}
+export function editVisitPatch(event,fields,now=Date.now()){
+ if(!editableEvent(event))fail('This visit is not editable from Discord.');
+ const patch={};
+ const title=String(fields.title??'').trim(),appointment=String(fields.appointment??'').trim(),duration=String(fields.minutes??'').trim(),price=String(fields.price??'').trim();
+ if(title)patch.summary=clean(title,200);
+ if(appointment||duration){
+  let start=Date.parse(event.start.dateTime),minutes=(Date.parse(event.end.dateTime)-start)/60000;
+  if(appointment){
+   const match=/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/.exec(appointment);
+   if(!match)fail('Use YYYY-MM-DD HH:MM in Eastern time.');
+   start=localStart(match[1],match[2]);
+  }
+  if(duration)minutes=Number(duration);
+  if(!Number.isFinite(start)||start<now||start>now+365*DAY||!Number.isInteger(minutes)||minutes<15||minutes>720)fail('Choose a future appointment and a duration of 15–720 minutes.');
+  patch.start={dateTime:new Date(start).toISOString(),timeZone:TZ};
+  patch.end={dateTime:new Date(start+minutes*60000).toISOString(),timeZone:TZ};
+ }
+ if(price){
+  const cents=priceCents(price);
+  // Append a canonical override; preserve existing description and private fields.
+  const old=String(event.description??'');
+  const sep=/<[a-z][^>]*>/i.test(old)?'<br>':'\n';
+  patch.description=old+(old?sep:'')+'Price per visit: $'+(cents/100).toFixed(2);
+  patch.extendedProperties={private:{...(event.extendedProperties?.private||{}),rccPriceCents:String(cents)}};
+  if(event.extendedProperties?.shared)patch.extendedProperties.shared=event.extendedProperties.shared;
+ }
+ if(!Object.keys(patch).length)fail('Enter at least one change.');
+ return patch;
+}
+function manageModal(messageId,action,key){
+ const row=(id,label,placeholder,max_length,required=false)=>({type:1,components:[{type:4,style:1,custom_id:id,label,placeholder,max_length,required}]});
+ return {type:9,data:{custom_id:'rcc:schedule:visit:'+messageId+':'+action+':'+key,title:action==='cancel'?'Cancel this visit':'Edit this visit',components:action==='cancel'?[row('confirm','Type CANCEL to remove this visit','CANCEL',6,true)]:[
+ row('title','New customer / service title','Leave blank to keep unchanged',200),
+ row('appointment','New date/time (Eastern)','2027-01-05 09:00',16),
+ row('minutes','New duration in minutes','180',3),
+ row('price','New price per visit (USD)','180.00',10)
+ ]}};
 }
 function modal(messageId,frequency='once'){
  const row=(id,label,placeholder,max_length)=>({type:1,components:[{type:4,style:1,custom_id:id,label,placeholder,max_length,required:true}]});
@@ -189,27 +260,60 @@ export async function handleScheduleInteraction(i,c,f=fetch,now=Date.now(),autho
   if(frequencyInfo(f)?.rule)return json(modal(msg.id,f));
   return ephemeral('Unknown cleaning frequency.');
  }
- let job;
+ if(i.type===3&&['rcc:schedule:manage:edit','rcc:schedule:manage:cancel'].includes(action)){
+  const key=i.data.values?.[0];
+  if(i.data.component_type!==3||i.data.values?.length!==1||!(/^[0-9a-f]{32}$/).test(key||'')||!msg.components?.some(r=>r.components?.some(c=>c.custom_id===action&&c.options?.some(o=>o.value===key))))return ephemeral('Refresh the schedule and select a visit again.');
+  return json(manageModal(msg.id,action.split(':').at(-1),key));
+ }
+ let job,management;
  const prefix='rcc:schedule:submit:'+msg.id+':';
  if(i.type===5&&action.startsWith(prefix)){
   const fields={};for(const row of i.data.components||[])for(const input of row.components||[])if(input.type===4)fields[input.custom_id]=input.value;
   const match=/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/.exec(String(fields.appointment??'').trim());
   if(!match)return ephemeral('Enter date and time like 2027-01-05 09:00.');
   try{job=buildJob({...fields,date:match[1],start:match[2],price:fields.price??'',frequency:action.slice(prefix.length)},i.id,now)}catch(e){return ephemeral(e.message)}
+ }else if(i.type===5&&action.startsWith('rcc:schedule:visit:'+msg.id+':')){
+  const [mode,key,...extra]=action.slice(('rcc:schedule:visit:'+msg.id+':').length).split(':');
+  if(extra.length||!['edit','cancel'].includes(mode)||!/^[0-9a-f]{32}$/.test(key||''))return ephemeral('Invalid visit action.');
+  const fields={};for(const row of i.data.components||[])for(const input of row.components||[])if(input.type===4)fields[input.custom_id]=input.value;
+  if(mode==='cancel'&&String(fields.confirm??'').trim()!=='CANCEL')return ephemeral('Cancellation was not confirmed.');
+  management={mode,key,fields};
  }else if(i.type!==3||action!=='rcc:schedule:refresh:v1')return ephemeral('Unknown scheduling action.');
  if(!snow(i.id)||typeof i.token!=='string'||!i.token||i.token.length>300)return ephemeral('Invalid interaction.');
  // Acknowledge via Discord REST before performing Google network operations.
  const ack=await call(f,API+'/interactions/'+i.id+'/'+encodeURIComponent(i.token)+'/callback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:5,data:{flags:64}})},1500);
  if(!ack.ok)return new Response(null,{status:202});
- let content,created=false;
+ let content,created=false,changed=false;
  try{
   const client=await google(c,f);
   if(job){await client.create(job);created=true}
+  if(management){
+   const event=(await client.list(now)).find(e=>editableEvent(e)&&visitKey(e)===management.key);
+   if(!event)throw new ScheduleError('VISIT_STALE');
+   let patch=null;
+   if(management.mode==='edit'){try{patch=editVisitPatch(event,management.fields,now)}catch{throw new ScheduleError('VISIT_INVALID_EDIT')}}
+   await client.change(event,patch);changed=true;
+  }
   await publish(c,f,now,client,msg.id);
-  content=job?'Job scheduled in Google Calendar and Discord.':'Schedule refreshed from Google Calendar.';
- }catch{content=created?'Job was saved in Google Calendar, but the Discord agenda could not refresh. Press Refresh Calendar.':'Operation could not be confirmed. Check Google Calendar and the schedule channel before retrying.'}
+  content=job?'Job scheduled in Google Calendar and Discord.':changed?(management.mode==='cancel'?'Selected visit cancelled. Other recurring visits were not changed.':'Selected visit updated in Google Calendar and Discord.'):'Schedule refreshed from Google Calendar.';
+ }catch(error){
+  const stage=diagnostics(error).stage;
+  content=created||changed?'Google Calendar saved the change, but Discord could not refresh. Press Refresh Calendar.':stage==='VISIT_STALE'||error?.status===412?'This appointment changed or disappeared. Refresh Calendar and select it again.':stage==='VISIT_INVALID_EDIT'?'Invalid edit. Enter a valid future date, duration or USD price and at least one change.':'Operation could not be confirmed. Check Google Calendar and the schedule channel before retrying.';
+ }
  try{await call(f,API+'/webhooks/'+i.application_id+'/'+encodeURIComponent(i.token)+'/messages/@original',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({content,allowed_mentions:{parse:[]}})})}catch{}
  return new Response(null,{status:202});
+}
+
+export async function handleScheduleCron(request,c,f=fetch,now=Date.now()){
+ if(request.method!=='GET')return json({error:'Use GET'},405);
+ const expected=c.CRON_SECRET||'',provided=request.headers.get('authorization')||'';
+ const a=Buffer.from('Bearer '+expected),b=Buffer.from(provided);
+ if(expected.length<32||a.length!==b.length||!timingSafeEqual(a,b))return json({error:'Unauthorized'},401);
+ if(!configured(c)||!snow(c.DISCORD_SCHEDULE_MESSAGE_ID))return json({error:'Set the permanent schedule message ID and scheduling credentials'},503);
+ try{
+  const client=await google(c,f),id=await publish(c,f,now,client,c.DISCORD_SCHEDULE_MESSAGE_ID);
+  return json({ok:true,messageId:id});
+ }catch(error){const details=diagnostics(error);console.warn('RCC scheduled refresh failed',JSON.stringify(details));return json({error:'Scheduled refresh failed',...details},502)}
 }
 
 export async function handleScheduleAdmin(request,c,f=fetch,now=Date.now()){
@@ -219,8 +323,17 @@ export async function handleScheduleAdmin(request,c,f=fetch,now=Date.now()){
  if(expected.length<32||a.length!==b.length||!timingSafeEqual(a,b))return json({error:'Unauthorized'},401);
  if(!configured(c))return json({error:'Scheduling is not configured'},503);
  try{
-  const client=await google(c,f),id=await publish(c,f,now,client,c.DISCORD_SCHEDULE_MESSAGE_ID);
-  return json({ok:true,messageId:id,needsMessageId:!c.DISCORD_SCHEDULE_MESSAGE_ID});
+  let recover=false;
+  if(request.headers.get('content-type')?.includes('application/json')){
+   try{const body=await request.json();recover=body?.recoverMissing===true}catch{}
+  }
+  const client=await google(c,f);
+  let id,recovered=false;
+  try{id=await publish(c,f,now,client,c.DISCORD_SCHEDULE_MESSAGE_ID)}catch(error){
+   if(!recover||error?.stage!=='DISCORD_READ_MESSAGE'||error.status!==404||error.providerCode!==10008)throw error;
+   id=await publish(c,f,now,client,undefined);recovered=true;
+  }
+  return json({ok:true,messageId:id,needsMessageId:recovered||!c.DISCORD_SCHEDULE_MESSAGE_ID,...(recovered?{recovered:true}:{})});
  }catch(error){
   const details=diagnostics(error);
   console.warn('RCC schedule publish failed',JSON.stringify(details));

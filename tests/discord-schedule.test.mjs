@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {localStart,buildJob,buildAgenda,handleScheduleInteraction,handleScheduleAdmin} from '../src/lib/discord-schedule.mjs';
+import {localStart,buildJob,buildAgenda,handleScheduleInteraction,handleScheduleAdmin,handleScheduleCron,visitKey,editVisitPatch} from '../src/lib/discord-schedule.mjs';
 const id='123456789012345678',now=Date.parse('2026-11-29T12:00:00Z');
 const config={DISCORD_SCHEDULING_ENABLED:'true',DISCORD_SCHEDULE_CHANNEL_ID:id,DISCORD_BOT_TOKEN:'fake',GOOGLE_CALENDAR_ID:'fake',GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON:'{}'};
 test('Eastern daylight saving conversion and invalid dates',()=>{
@@ -74,4 +74,70 @@ test('admin reports sanitized provider failure stages without leaking credential
  }
  const r=await handleScheduleAdmin(req(),{...c,GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON:'{broken'},noFetch,now);
  assert.equal((await r.json()).stage,'GOOGLE_CREDENTIALS_INVALID_JSON');
+});
+
+const visit={id:'google_instance_123',etag:'"rev1"',summary:'Test Cleaning',start:{dateTime:'2026-12-02T14:00:00Z'},end:{dateTime:'2026-12-02T16:00:00Z'},recurringEventId:'master',description:'Preserve notes',extendedProperties:{private:{rccFrequency:'weekly',other:'keep'}}};
+test('visit selectors bind event version and avoid meetings with attendees',()=>{
+ const a=buildAgenda([visit,{...visit,id:'meeting',attendees:[{email:'x@example.com'}]}],now);
+ const selects=a.components.flatMap(r=>r.components).filter(c=>c.type===3);
+ assert.equal(selects.length,2);assert.equal(selects[0].options.length,1);assert.equal(selects[0].options[0].value,visitKey(visit));
+ assert.notEqual(visitKey(visit),visitKey({...visit,etag:'"rev2"'}));
+});
+test('editing a single visit preserves other properties and duration',()=>{
+ const p=editVisitPatch(visit,{appointment:'2026-12-03 10:00',price:'200.25'},now);
+ assert.equal(p.start.dateTime,'2026-12-03T15:00:00.000Z');assert.equal(p.end.dateTime,'2026-12-03T17:00:00.000Z');assert.equal(p.extendedProperties.private.other,'keep');
+ assert.match(p.description,/Preserve notes/);assert.match(p.description,/Price per visit: \$200.25/);assert.equal(p.recurrence,undefined);
+ assert.throws(()=>editVisitPatch(visit,{},now));assert.throws(()=>editVisitPatch(visit,{price:'-1'},now));
+ const a=buildAgenda([{...visit,...p}],now);assert.match(a.embeds[0].description,/\$200.25/);
+});
+test('management selection opens confirmation modal and rejects unlisted visit',async()=>{
+ const a=buildAgenda([visit],now),key=visitKey(visit),event={...i,message:{...i.message,components:a.components},data:{custom_id:'rcc:schedule:manage:cancel',component_type:3,values:[key]}};
+ const r=await(await handleScheduleInteraction(event,config,noFetch,now,true)).json();assert.equal(r.type,9);assert.match(r.data.custom_id,/:cancel:/);
+ const bad=await(await handleScheduleInteraction({...event,data:{...event.data,values:['f'.repeat(32)]}},config,noFetch,now,true)).json();assert.equal(bad.type,4);
+});
+test('cron fails closed without secret or permanent message',async()=>{
+ const c={...config,CRON_SECRET:'z'.repeat(40)};
+ const req=new Request('https://example.com/api/discord-schedule-cron',{headers:{authorization:'Bearer '+c.CRON_SECRET}});
+ assert.equal((await handleScheduleCron(req,config,noFetch,now)).status,401);
+ assert.equal((await handleScheduleCron(req,c,noFetch,now)).status,503);
+});
+
+test('live-shaped mocked visit edit uses the exact instance and ETag, then refreshes',async()=>{
+ const {generateKeyPairSync}=await import('node:crypto');
+ const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+ const c={...config,DISCORD_SCHEDULE_MESSAGE_ID:id,GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON:JSON.stringify({client_email:'mock@example.com',private_key:privateKey.export({type:'pkcs8',format:'pem'})})};
+ let mutation,agenda,followup;
+ const f=async(url,opts)=>{
+  if(url.includes('oauth2.googleapis.com'))return Response.json({access_token:'fake',expires_in:3600});
+  if(url.includes('googleapis.com')){
+   if(opts.method==='PATCH'){mutation={url,opts,body:JSON.parse(opts.body)};return Response.json({...visit,...mutation.body})}
+   if(url.endsWith('/master'))return Response.json({recurrence:['RRULE:FREQ=WEEKLY;INTERVAL=2']});
+   return Response.json({items:[mutation?{...visit,...mutation.body}:visit]});
+  }
+  if(url.includes('/callback'))return new Response(null,{status:204});
+  if(url.includes('/webhooks/')){followup=JSON.parse(opts.body);return Response.json({})}
+  if(opts.method==='PATCH'){agenda=JSON.parse(opts.body);return Response.json({id,channel_id:id})}
+  return Response.json({id,channel_id:id,author:{bot:true},embeds:[{footer:{text:'RCC schedule v1'}}]});
+ };
+ const event={...i,id,token:'mock-token',type:5,data:{custom_id:'rcc:schedule:visit:'+id+':edit:'+visitKey(visit),components:[{components:[{type:4,custom_id:'price',value:'210.50'}]}]}};
+ assert.equal((await handleScheduleInteraction(event,c,f,now,true)).status,202);
+ assert.match(mutation.url,/google_instance_123\?sendUpdates=none$/);assert.equal(mutation.opts.headers['If-Match'],'"rev1"');assert.match(agenda.embeds[0].description,/Every 2 weeks/);assert.match(agenda.embeds[0].description,/\$210.50/);assert.match(followup.content,/updated/);
+ mutation=null;followup=null;
+ const stale={...event,data:{...event.data,custom_id:'rcc:schedule:visit:'+id+':edit:'+'f'.repeat(32)}};
+ await handleScheduleInteraction(stale,c,f,now,true);assert.equal(mutation,null);assert.match(followup.content,/changed or disappeared/);
+});
+test('missing dashboard recovery is explicit and only handles confirmed unknown message',async()=>{
+ const {generateKeyPairSync}=await import('node:crypto');
+ const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+ const c={...config,DISCORD_SCHEDULE_ADMIN_SECRET:'q'.repeat(40),DISCORD_SCHEDULE_MESSAGE_ID:id,GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON:JSON.stringify({client_email:'mock2@example.com',private_key:privateKey.export({type:'pkcs8',format:'pem'})})};
+ let posts=0;
+ const f=async(url,opts)=>{
+  if(url.includes('oauth2.googleapis.com'))return Response.json({access_token:'fake',expires_in:3600});
+  if(url.includes('googleapis.com'))return Response.json({items:[]});
+  if(opts.method==='POST'){posts++;return Response.json({id:'223456789012345678',channel_id:id})}
+  return Response.json({code:10008},{status:404});
+ };
+ const req=recover=>new Request('https://example.com/api/discord-schedule',{method:'POST',headers:{authorization:'Bearer '+c.DISCORD_SCHEDULE_ADMIN_SECRET,'content-type':'application/json'},body:JSON.stringify({recoverMissing:recover})});
+ assert.equal((await handleScheduleAdmin(req(false),c,f,now)).status,502);assert.equal(posts,0);
+ const r=await(await handleScheduleAdmin(req(true),c,f,now)).json();assert.equal(r.recovered,true);assert.equal(r.needsMessageId,true);assert.equal(posts,1);
 });
