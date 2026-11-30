@@ -1,11 +1,14 @@
-/* Coastal Flow v3. Only existing decorative background layers are affected.
+/* Coastal Flow v4. Only existing decorative background layers are affected.
    Larger texture strokes and viewport-relative parallax make motion perceptible.
    Base gradients, white sections, section edges, photos and foreground stay intact. */
 @media (prefers-reduced-motion:no-preference) {
   .home-theme.crest-flow-enabled .crest-home :is(.home-hero,.home-about,.home-reviews,.home-faq,.home-close)::before,
   .home-theme.crest-flow-enabled .site-footer::before {
     inset:-160px;
-    background-position:right 160px bottom 160px;
+    /* Anchor the image to the OUTER overscan edge, not the section edge.
+       Translation is bounded by ±120px / ±135px, so the image's right
+       and bottom clipping boundaries always remain outside the section. */
+    background-position:right bottom;
     transform:translate3d(var(--crest-flow-x,0px),var(--crest-flow-y,0px),0);
     pointer-events:none;
     will-change:transform;
@@ -13,17 +16,23 @@
   .home-theme.crest-flow-enabled .crest-home :is(.home-hero,.home-reviews,.home-close)::before {
     background-image:url('/royal-crest/brand/wing-flow-light.svg');
     opacity:.38;
+    background-size:calc(min(96vw,1150px) + 160px) auto;
   }
   .home-theme.crest-flow-enabled .crest-home :is(.home-about,.home-faq)::before,
   .home-theme.crest-flow-enabled .site-footer::before {
     background-image:url('/royal-crest/brand/wing-flow-teal.svg');
     opacity:.24;
+    background-size:calc(min(95vw,1000px) + 160px) auto;
   }
+  .home-theme.crest-flow-enabled .crest-home .home-hero::before {
+    background-size:calc(min(82vw,1100px) + 160px) auto;
+  }
+  .home-theme.crest-flow-enabled .site-footer::before {background-size:960px auto;}
 }
 @media (max-width:760px) and (prefers-reduced-motion:no-preference) {
   .home-theme.crest-flow-enabled .crest-home :is(.home-hero,.home-about,.home-reviews,.home-faq,.home-close)::before,
   .home-theme.crest-flow-enabled .site-footer::before {
-    background-size: max(112vw,650px) auto;
+    background-size: calc(max(112vw,650px) + 160px) auto;
   }
   .home-theme.crest-flow-enabled .crest-home :is(.home-hero,.home-reviews,.home-close)::before {opacity:.32}
 }
