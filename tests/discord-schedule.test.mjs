@@ -210,3 +210,24 @@ test('bulk upgrade scans bounded page and never writes foreign cards',async()=>{
  const result=await(await handleScheduleAdmin(req,c,mock,now)).json();
  assert.equal(result.updated,1);assert.equal(result.skipped,1);assert.equal(writes,1);assert.equal(result.nextBefore,null);
 });
+
+test('wrong dashboard ID is rejected with actionable diagnosis',async()=>{
+ const r=await(await handleScheduleInteraction(i,{...config,DISCORD_SCHEDULE_MESSAGE_ID:'223456789012345678'},noFetch,now,true)).json();
+ assert.match(r.data.content,/message ID mismatch/);
+});
+test('modal with missing source is verified by fetching exact configured message',async()=>{
+ const event={...i,type:5,message:undefined,data:{custom_id:'rcc:schedule:submit:'+id+':once',components:[]}};
+ let fetched=0;
+ const f=async(url)=>{fetched++;assert.match(url,new RegExp('/'+id+'/messages/'+id+'$'));return Response.json(i.message)};
+ const r=await(await handleScheduleInteraction(event,{...config,DISCORD_SCHEDULE_MESSAGE_ID:id},f,now,true)).json();
+ assert.equal(fetched,1);assert.match(r.data.content,/date and time/);
+ const bad=await(await handleScheduleInteraction({...event,data:{...event.data,custom_id:'rcc:schedule:submit:223456789012345678:once'}},{...config,DISCORD_SCHEDULE_MESSAGE_ID:id},noFetch,now,true)).json();
+ assert.match(bad.data.content,/message ID mismatch/);
+});
+test('read-only schedule diagnosis compares configured ID and verifies bot and message format',async()=>{
+ const c={...config,DISCORD_SCHEDULE_MESSAGE_ID:id,DISCORD_SCHEDULE_ADMIN_SECRET:'x'.repeat(40)};
+ const r=new Request('https://example.com/api/discord-schedule',{method:'POST',headers:{authorization:'Bearer '+c.DISCORD_SCHEDULE_ADMIN_SECRET,'content-type':'application/json'},body:JSON.stringify({diagnoseSchedule:true,messageId:'223456789012345678'})});
+ const f=async(url,opts)=>{assert.notEqual(opts.method,'PATCH');return Response.json(url.endsWith('/users/@me')?{id,bot:true}:i.message)};
+ const b=await(await handleScheduleAdmin(r,c,f,now)).json();
+ assert.equal(b.configuredMessageId,id);assert.equal(b.suppliedMessageMatches,false);assert.equal(b.botMatches,true);assert.equal(b.formatMatches,true);
+});
