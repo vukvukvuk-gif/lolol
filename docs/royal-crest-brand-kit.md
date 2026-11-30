@@ -19,3 +19,7 @@ The homepage uses teal as the primary surface and navy for typography and second
 ## Landing and confirmation consistency
 
 The campaign landing page retains its original centered promotional hero, underlined booking fields, static eight-review grid, contact section, FAQ, and footer organization. Its presentation uses the teal-first palette, refined emblem, Inter typography, coastal wing textures and a subtle wave transition. The exact form markup, Meta Pixel and submission script remain intact. The homepage retains its separate rotating review carousel. The thank-you page retains its existing playback script, original video, compact viewport-aware sizing, and no banner; its pale teal background and teal CTA match the homepage.
+
+## Homepage motion
+
+The homepage alone loads motion.css and home-motion.js. Entrances are one-time 12px rises over 560ms with small card staggering. Wing textures drift once for 6.5 seconds on entering view. Hero copy remains immediately visible; buttons, navigation and photos have small hover transitions. Motion respects prefers-reduced-motion, requires no animation library, and does not hide content before JavaScript runs. The review carousel, campaign landing and thank-you video are unchanged.

@@ -1,0 +1,44 @@
+/* Royal Crest motion: progressive enhancement, no hidden content, no layout shifts.
+   Subtle one-time entrances and finite wing drift; no perpetual decorative animation. */
+@keyframes crest-enter {
+  from { opacity:.75; transform:translateY(12px); }
+  to { opacity:1; transform:translateY(0); }
+}
+@keyframes crest-signature-in {
+  from { opacity:.68; transform:translateY(6px); }
+  to { opacity:1; transform:translateY(0); }
+}
+@keyframes crest-wing-drift {
+  0% { transform:translate3d(0,0,0); }
+  50% { transform:translate3d(-9px,-5px,0); }
+  100% { transform:translate3d(0,0,0); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .crest-home .crest-enter { animation:crest-enter 560ms cubic-bezier(.22,.61,.36,1) both; animation-delay:var(--crest-delay,0ms); }
+  .crest-home .crest-signature-in { animation:crest-signature-in 650ms ease-out both; }
+  .crest-home .crest-drift:before { animation:crest-wing-drift 6.5s ease-in-out 1; }
+  .home-theme .header-actions .button,.crest-home .home-primary,.crest-home .home-line-link span,.crest-home .home-hero-link span {
+    transition:background-color 200ms ease,border-color 200ms ease,color 200ms ease,transform 200ms ease,box-shadow 200ms ease;
+  }
+  .home-theme .desktop-nav a { position:relative; }
+  .home-theme .desktop-nav a:after { content:""; position:absolute; left:0; right:0; bottom:-5px; height:1px; background:#226b70; transform:scaleX(0); transform-origin:left; transition:transform 220ms ease; }
+  .home-theme .desktop-nav a:hover:after,.home-theme .desktop-nav a:focus-visible:after { transform:scaleX(1); }
+  .crest-home .home-primary span,.home-theme .header-actions .button span { display:inline-block; transition:transform 200ms ease; }
+  .crest-home .home-service-photo img,.crest-home .home-about-photo>img { transition:transform 700ms cubic-bezier(.22,.61,.36,1); }
+  .crest-home .review-controls button { transition:background-color 180ms ease,border-color 180ms ease; }
+  .crest-home .review-dots button:before { transition:width 240ms ease,opacity 240ms ease; }
+  .crest-home .faq-list summary span { display:inline-block; transition:transform 220ms ease; }
+  .crest-home .faq-list details[open] summary span { transform:rotate(45deg); }
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .crest-home .home-primary:hover,.home-theme .header-actions .button:hover { transform:translateY(-2px); box-shadow:0 6px 16px #0b213619; }
+  .crest-home .home-primary:hover span,.home-theme .header-actions .button:hover span { transform:translate(2px,-2px); }
+  .crest-home .home-line-link:hover span { transform:translate(2px,-1px); }
+  .crest-home .home-hero-link:hover span { transform:translateY(2px); }
+  .crest-home .home-service:hover .home-service-photo img,.crest-home .home-about-photo:hover>img { transform:scale(1.035); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .crest-home .crest-enter,.crest-home .crest-signature-in,.crest-home .crest-drift:before { animation:none!important; transform:none; opacity:1; }
+  .crest-home .home-service-photo img,.crest-home .home-about-photo>img,.crest-home .home-primary,.home-theme .header-actions .button,.crest-home .home-line-link span,.crest-home .review-dots button:before { transition:none!important; }
+  .crest-home .home-service:hover .home-service-photo img,.crest-home .home-about-photo:hover>img { transform:none; }
+}

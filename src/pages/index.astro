@@ -61,6 +61,7 @@ const schema = {"@context":"https://schema.org","@type":"LocalBusiness","@id":"h
 <RoyalLayout home={true} title="Royal Crest Cleaning | Home & Commercial Cleaning in St. Petersburg, FL" description="Locally owned residential and commercial cleaning in St. Petersburg and Pinellas County. Request a free, personalized quote from Royal Crest Cleaning.">
   <Fragment slot="head">
     <link rel="stylesheet" href="/royal-crest/home.css" />
+    <link rel="stylesheet" href="/royal-crest/motion.css?v=1" />
     <script type="application/ld+json" set:html={JSON.stringify(schema)} />
   </Fragment>
   <main id="main" class="crest-home">
@@ -174,5 +175,6 @@ const schema = {"@context":"https://schema.org","@type":"LocalBusiness","@id":"h
     <section class="home-close"><div class="wrap home-close-inner"><div><p class="home-kicker">Royal Crest Cleaning</p><h2>Ready for a fresh start?</h2><p>Tell us about your space. We'll take it from there.</p></div><a class="button home-primary" href="/landing">Get my free quote <span aria-hidden="true">↗</span></a></div></section>
   </main>
   <script is:inline src="/royal-crest/review-carousel.js" type="module"></script>
+  <script is:inline src="/royal-crest/home-motion.js" type="module"></script>
   <script is:inline src="/royal-crest/brand-film.js" type="module"></script>
 </RoyalLayout>
