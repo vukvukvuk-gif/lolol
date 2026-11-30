@@ -72,7 +72,7 @@ export function buildJob(values,interactionId,now=Date.now()){
  return {id:'rcc'+createHash('sha256').update(interactionId).digest('hex').slice(0,48),summary:customer+' — '+service,
   start:{dateTime:new Date(start).toISOString(),timeZone:TZ},end:{dateTime:new Date(start+minutes*60000).toISOString(),timeZone:TZ},
   ...(option.rule?{recurrence:[option.rule]}:{}),
-  description:'Royal Crest Cleaning\n'+(cents===null?'':'Price per visit: +'Frequency: '+option.label,
+  description:'Royal Crest Cleaning\n'+(cents===null?'':'Price per visit: $'+(cents/100).toFixed(2)+'\n')+'Frequency: '+option.label,
   extendedProperties:{private:{rccInteraction:interactionId,rccFrequency:frequency,...(cents===null?{}:{rccPriceCents:String(cents)})}},visibility:'private'};
 }
 
