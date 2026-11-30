@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {localStart,buildJob,buildAgenda,handleScheduleInteraction,handleScheduleAdmin,handleScheduleCron,visitKey,editVisitPatch,hasCleanerConflict} from '../src/lib/discord-schedule.mjs';
+import {localStart,buildJob,buildAgenda,handleScheduleInteraction,handleScheduleAdmin,handleScheduleCron,visitKey,editVisitPatch,hasCleanerConflict,projectCustomer,customerVisits,contactPatch} from '../src/lib/discord-schedule.mjs';
 const id='123456789012345678',now=Date.parse('2026-11-29T12:00:00Z');
 const config={DISCORD_SCHEDULING_ENABLED:'true',DISCORD_SCHEDULE_CHANNEL_ID:id,DISCORD_BOT_TOKEN:'fake',GOOGLE_CALENDAR_ID:'fake',GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON:'{}'};
 test('Eastern daylight saving conversion and invalid dates',()=>{
@@ -178,4 +178,35 @@ test('admin upgrades only a recognized bot-owned customer card without changing 
  assert.equal((await(await handleScheduleAdmin(req(),c,mock(card),now)).json()).upgraded,true);assert.equal(writes,1);
  assert.equal((await handleScheduleAdmin(req(),c,mock({...card,author:{id:cardId,bot:true}}),now)).status,409);assert.equal(writes,1);
  assert.equal((await handleScheduleAdmin(req(),{...c,DISCORD_SCHEDULE_MESSAGE_ID:undefined},noFetch,now)).status,503);
+});
+
+const customerCard={id:'423456789012345678',channel_id:'323456789012345678',author:{id,bot:true},embeds:[{title:'Customer Card',footer:{text:'Royal Crest Cleaning • Customer Management'},fields:[{name:'Customer Name',value:'Example'},{name:'Lead Reference',value:'test'},{name:'Phone Number',value:'555-0100'}]}]};
+test('customer projection uses exact card links, excludes cancelled visits and does not claim completion',()=>{
+ const linked={...visit,extendedProperties:{private:{rccCustomerCard:customerCard.id,rccPriceCents:'18000',rccCleaner:'Maria'}}};
+ const past={...linked,id:'past',start:{dateTime:'2026-11-20T14:00:00Z'}};
+ const foreign={...linked,id:'foreign',extendedProperties:{private:{rccCustomerCard:id}}};
+ const e=projectCustomer(customerCard,[linked,past,foreign,{...linked,status:'cancelled'}],now);
+ const fields=Object.fromEntries(e.fields.map(f=>[f.name,f.value]));
+ assert.equal(fields['Customer Status'],'Scheduled');assert.equal(fields['Phone Number'],'555-0100');assert.equal(fields['Price per visit'],'$180.00');assert.equal(fields['Linked visits (next 365 days)'],'1');
+ assert.equal(customerVisits([linked,past,foreign],customerCard.id,now).past.length,1);
+ const cancelled=projectCustomer(customerCard,[past,{...linked,status:'cancelled'}],now);
+ assert.equal(cancelled.fields.find(f=>f.name==='Customer Status').value,'No upcoming linked visit');
+});
+test('contact edits preserve identity, allow clearing contact fields and reject invalid email',()=>{
+ const p=contactPatch(customerCard,{phone:'CLEAR',address:'123 Example Street',email:'test@example.com'});
+ assert.equal(p.changes,3);assert.equal(p.embed.fields.find(f=>f.name==='Lead Reference').value,'test');
+ assert.equal(p.embed.fields.find(f=>f.name==='Phone Number').value,'Not provided');
+ assert.throws(()=>contactPatch(customerCard,{email:'bad'}));assert.throws(()=>contactPatch(customerCard,{name:'CLEAR'}));
+});
+test('bulk upgrade scans bounded page and never writes foreign cards',async()=>{
+ const c={...config,DISCORD_CUSTOMERS_CHANNEL_ID:customerCard.channel_id,DISCORD_SCHEDULE_MESSAGE_ID:id,DISCORD_SCHEDULE_ADMIN_SECRET:'x'.repeat(40)};
+ const req=new Request('https://example.com/api/discord-schedule',{method:'POST',headers:{authorization:'Bearer '+c.DISCORD_SCHEDULE_ADMIN_SECRET,'content-type':'application/json'},body:JSON.stringify({customerCards:'upgrade'})});
+ let writes=0;
+ const mock=async(url,opts)=>{
+  if(url.endsWith('/users/@me'))return Response.json({id,bot:true});
+  if(url.includes('?limit=10'))return Response.json([customerCard,{...customerCard,id:'523456789012345678',author:{id:'623456789012345678',bot:true}}]);
+  assert.equal(opts.method,'PATCH');writes++;const p=JSON.parse(opts.body);assert.equal(p.embeds,undefined);return Response.json({...customerCard,components:p.components});
+ };
+ const result=await(await handleScheduleAdmin(req,c,mock,now)).json();
+ assert.equal(result.updated,1);assert.equal(result.skipped,1);assert.equal(writes,1);assert.equal(result.nextBefore,null);
 });
