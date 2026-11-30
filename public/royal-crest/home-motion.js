@@ -1,9 +1,11 @@
 // Scroll-linked background parallax only. No DOM layout changes or idle loop.
 const host=document.body;
-const home=document.querySelector('.crest-home');
+const home=host.classList.contains('home-theme')&&document.querySelector('.crest-home');
+const landing=host.classList.contains('landing-theme')&&document.querySelector('#quote.hero');
 const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
-if(home && host.classList.contains('home-theme')){
-  const layers=Array.from(document.querySelectorAll('.crest-home :is(.home-hero,.home-about,.home-reviews,.home-faq,.home-close),.site-footer')).map(el=>({el,x:0,y:0,tx:0,ty:0,near:false,initialized:false}));
+if(home || landing){
+  const selectors=home?'.crest-home :is(.home-hero,.home-about,.home-reviews,.home-faq,.home-close),.site-footer':'main > .hero, main > .faq, body > footer';
+  const layers=Array.from(document.querySelectorAll(selectors)).map(el=>({el,x:0,y:0,tx:0,ty:0,near:false,initialized:false}));
   let frame=0,running=false,lastTime=0,dirty=true;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const measure=()=>{
@@ -21,7 +23,7 @@ if(home && host.classList.contains('home-theme')){
       // Shared horizontal phase keeps the motifs visually coordinated.
       l.tx=sx*Math.sin(phase*.85);
       l.ty=sy*(progress*2-1);
-      if(scroll===0&&l.el.matches('.home-hero')){l.tx=0;l.ty=0;}
+      if(scroll===0&&l.el.matches('.home-hero,.hero')){l.tx=0;l.ty=0;}
       if(!l.initialized){l.x=l.tx;l.y=l.ty;l.initialized=true;}
     }
   };

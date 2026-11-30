@@ -1,4 +1,4 @@
-/* Coastal Flow v4. Only existing decorative background layers are affected.
+/* Coastal Flow v5. Only existing decorative background layers are affected.
    Larger texture strokes and viewport-relative parallax make motion perceptible.
    Base gradients, white sections, section edges, photos and foreground stay intact. */
 @media (prefers-reduced-motion:no-preference) {
@@ -35,4 +35,32 @@
     background-size: calc(max(112vw,650px) + 160px) auto;
   }
   .home-theme.crest-flow-enabled .crest-home :is(.home-hero,.home-reviews,.home-close)::before {opacity:.32}
+}
+
+/* Landing page: same bounded motion and edge overscan, only existing texture layers.
+   Keep the campaign layout, form and white review/contact sections untouched. */
+@media (prefers-reduced-motion:no-preference) {
+  .landing-theme.crest-flow-enabled :is(main > .hero,main > .faq,body > footer)::before {
+    inset:-160px;
+    background-position:right bottom;
+    transform:translate3d(var(--crest-flow-x,0px),var(--crest-flow-y,0px),0);
+    pointer-events:none;
+    will-change:transform;
+  }
+  .landing-theme.crest-flow-enabled main > .hero::before {
+    background-image:url('/royal-crest/brand/wing-flow-light.svg');
+    background-size:calc(min(90vw,1100px) + 160px) auto;
+    opacity:.38;
+  }
+  .landing-theme.crest-flow-enabled :is(main > .faq,body > footer)::before {
+    background-image:url('/royal-crest/brand/wing-flow-teal.svg');
+    background-size:calc(min(96vw,1000px) + 160px) auto;
+    opacity:.24;
+  }
+}
+@media (max-width:760px) and (prefers-reduced-motion:no-preference) {
+  .landing-theme.crest-flow-enabled :is(main > .hero,main > .faq,body > footer)::before {
+    background-size:calc(max(112vw,650px) + 160px) auto;
+  }
+  .landing-theme.crest-flow-enabled main > .hero::before {opacity:.32}
 }
