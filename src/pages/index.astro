@@ -47,7 +47,7 @@ const reviews = [
   }
 ];
 const googleRating = { score: "4.9", count: 30, asOf: "2026-11-30", url: "https://www.google.com/maps/search/?api=1&query=Royal%20Crest%20Cleaning%20St%20Petersburg%20FL%20727%20280%206338" };
-const [featuredReview, ...otherReviews] = reviews;
+
 const faq = [
   ["Do you bring your own supplies and equipment?","Yes. Our team brings the supplies and standard equipment needed for your cleaning. Let us know about product preferences, allergies or sensitivities."],
   ["Do I need to be home during the cleaning?","No. Many clients arrange access in advance. We can discuss the best option for your property when we confirm your appointment."],
@@ -58,7 +58,7 @@ const faq = [
 ];
 const schema = {"@context":"https://schema.org","@type":"LocalBusiness","@id":"https://royalcrestcleaning.com/#business",name:"Royal Crest Cleaning",url:"https://royalcrestcleaning.com/",image:"https://royalcrestcleaning.com/images/hero-clean-home.jpg",telephone:"+17272806338",email:"support@royalcrestcleaning.com",address:{"@type":"PostalAddress",addressLocality:"St. Petersburg",addressRegion:"FL",addressCountry:"US"},areaServed:serviceAreas.map(a=>({"@type":"City",name:a.name})),openingHours:"Mo-Su 07:00-20:00",hasOfferCatalog:{"@type":"OfferCatalog",name:"Cleaning services",itemListElement:services.map(s=>({"@type":"Offer",itemOffered:{"@type":"Service",name:s.name,description:s.description}}))}};
 ---
-<RoyalLayout title="Royal Crest Cleaning | Home & Commercial Cleaning in St. Petersburg, FL" description="Locally owned residential and commercial cleaning in St. Petersburg and Pinellas County. Request a free, personalized quote from Royal Crest Cleaning.">
+<RoyalLayout home={true} title="Royal Crest Cleaning | Home & Commercial Cleaning in St. Petersburg, FL" description="Locally owned residential and commercial cleaning in St. Petersburg and Pinellas County. Request a free, personalized quote from Royal Crest Cleaning.">
   <Fragment slot="head">
     <link rel="stylesheet" href="/royal-crest/home.css" />
     <script type="application/ld+json" set:html={JSON.stringify(schema)} />
@@ -142,12 +142,25 @@ const schema = {"@context":"https://schema.org","@type":"LocalBusiness","@id":"h
           <a href={googleRating.url} target="_blank" rel="noopener noreferrer" class="maps-link">Find us on Google Maps <span aria-hidden="true">↗</span></a>
         </div>
       </div>
-      <div class="review-feature">
-        <div class="feature-mark" aria-hidden="true"><img src="/royal-crest/brand/crest-light.svg" width="104" height="108" alt=""/><span>ROYAL CREST<br/>CLEANING</span></div>
-        <figure><span class="home-stars" aria-label="5 stars">★★★★★</span><blockquote>“{featuredReview.quote}…”</blockquote><figcaption><span class="review-initial" aria-hidden="true">{featuredReview.name.charAt(0)}</span><span><strong>{featuredReview.name}</strong><small>Google review · excerpt</small></span></figcaption></figure>
+      <div class="review-carousel" data-review-carousel role="region" aria-roledescription="carousel" aria-label="Customer testimonials">
+        <div class="review-carousel-head">
+          <span class="review-carousel-label"><span aria-hidden="true">“</span> Words from our customers</span>
+          <div class="review-controls" hidden>
+            <span class="review-position" aria-live="off">01 / 07</span>
+            <button type="button" data-review-prev aria-label="Previous review"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button>
+            <button type="button" data-review-pause aria-label="Pause automatic review rotation" aria-pressed="false"><svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 10 6-10 6Z"/></svg></button>
+            <button type="button" data-review-next aria-label="Next review"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+          </div>
+        </div>
+        <div class="review-track" tabindex="0" aria-label="Swipe or use arrow keys to browse seven reviews">
+          {reviews.map((r,i)=><figure class="review-slide" role="group" aria-roledescription="slide" aria-label={String(i+1)+" of "+String(reviews.length)}>
+            <span class="home-stars" aria-label="5 stars">★★★★★</span>
+            <blockquote>“{r.quote}{r.excerpt ? "…" : ""}”</blockquote>
+            <figcaption><span class="review-initial" aria-hidden="true">{r.name.charAt(0)}</span><span><strong>{r.name}</strong><small>Google review{r.excerpt ? " · excerpt" : ""}</small></span></figcaption>
+          </figure>)}
+        </div>
+        <div class="review-dots" hidden aria-label="Select a review">{reviews.map((r,i)=><button type="button" data-review-dot={i} aria-label={"Show review by "+r.name} aria-current={i===0?"true":undefined}></button>)}</div>
       </div>
-      <div class="home-review-grid">{otherReviews.slice(0,3).map(r=><figure><span class="home-stars" aria-label="5 stars">★★★★★</span><blockquote>“{r.quote}{r.excerpt ? "…" : ""}”</blockquote><figcaption><span class="review-initial" aria-hidden="true">{r.name.charAt(0)}</span><span><strong>{r.name}</strong><small>Google review{r.excerpt ? " · excerpt" : ""}</small></span></figcaption></figure>)}</div>
-      <details class="more-reviews"><summary>More customer reviews <span aria-hidden="true">+</span></summary><div class="home-review-grid">{otherReviews.slice(3).map(r=><figure><span class="home-stars" aria-label="5 stars">★★★★★</span><blockquote>“{r.quote}”</blockquote><figcaption><span class="review-initial" aria-hidden="true">{r.name.charAt(0)}</span><span><strong>{r.name}</strong><small>Google review</small></span></figcaption></figure>)}</div></details>
       <p class="rating-asof">Rating and review count as of November 30, 2026.</p>
     </div></section>
     <section id="areas" class="home-section home-areas"><div class="wrap home-area-grid">
@@ -160,5 +173,6 @@ const schema = {"@context":"https://schema.org","@type":"LocalBusiness","@id":"h
     </div></section>
     <section class="home-close"><div class="wrap home-close-inner"><div><p class="home-kicker">Royal Crest Cleaning</p><h2>Ready for a fresh start?</h2><p>Tell us about your space. We'll take it from there.</p></div><a class="button home-primary" href="/landing">Get my free quote <span aria-hidden="true">↗</span></a></div></section>
   </main>
+  <script is:inline src="/royal-crest/review-carousel.js" type="module"></script>
   <script is:inline src="/royal-crest/brand-film.js" type="module"></script>
 </RoyalLayout>
