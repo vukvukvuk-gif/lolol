@@ -1,5 +1,6 @@
 import { createPublicKey, verify } from 'node:crypto';
 import { createCustomerCard } from './discord-customer.mjs';
+import { isScheduleAction, handleScheduleInteraction } from './discord-schedule.mjs';
 
 const snowflake = value => typeof value === 'string' && /^\d{17,20}$/.test(value);
 const keyPattern = /^[0-9a-f]{64}$/i;
@@ -58,6 +59,7 @@ export async function handleDiscordInteraction(request, config, fetcher = fetch,
     let i;
     try { i = JSON.parse(raw.toString('utf8')); } catch { return reply({ error: 'Invalid JSON' }, 400); }
     if (i?.type === 1) return reply({ type: 1 });
+    if (isScheduleAction(i)) return handleScheduleInteraction(i, config, fetcher, now, permitted(i.member, config));
     if (i?.type !== 3 || i.data?.component_type !== 2) return privateReply('Unsupported interaction.');
     if (!actionsEnabled(config)) return privateReply('Lead actions are not enabled yet.');
     const action = i.data.custom_id;
