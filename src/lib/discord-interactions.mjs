@@ -1,5 +1,5 @@
 import { createPublicKey, verify } from 'node:crypto';
-import { isManualCustomerAction, handleManualCustomer } from './discord-manual-customer.mjs';
+import { isManualCustomerAction, handleManualCustomer, moveCustomerPanel } from './discord-manual-customer.mjs';
 import { createCustomerCard } from './discord-customer.mjs';
 import { isScheduleAction, handleScheduleInteraction } from './discord-schedule.mjs';
 
@@ -51,7 +51,7 @@ function editableEmbed(e) {
 }
 
 /** @param {Request} request */
-export async function handleDiscordInteraction(request, config, fetcher = fetch, now = Date.now()) {
+export async function handleDiscordInteraction(request, config, fetcher = fetch, now = Date.now(), defer = null) {
     if (request.method !== 'POST') return reply({ error: 'Method not allowed' }, 405);
     const raw = Buffer.from(await request.arrayBuffer());
     if (raw.length > 128000 || !validSignature(raw, request.headers.get('x-signature-ed25519'), request.headers.get('x-signature-timestamp'), config.DISCORD_PUBLIC_KEY, now)) {
@@ -83,6 +83,9 @@ export async function handleDiscordInteraction(request, config, fetcher = fetch,
         if (config.DISCORD_CUSTOMERS_CHANNEL_ID) {
             try {
                 const card = await createCustomerCard({ config, embed: msg.embeds[leadIndex], interaction: i, now, fetcher });
+                if (defer) {
+                    try { defer(moveCustomerPanel(config, fetcher, i.application_id, card.id).catch(() => { console.warn('RCC customer panel move failed'); })); } catch { /* Lead remains successfully resolved. */ }
+                }
                 status.value += '\n[View customer card](https://discord.com/channels/' + i.guild_id + '/' + card.channelId + '/' + card.id + ')';
             } catch {
                 // Do not mark the lead resolved when card creation is unconfirmed.

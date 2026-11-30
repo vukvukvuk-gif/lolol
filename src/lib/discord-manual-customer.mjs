@@ -10,10 +10,13 @@ const call=(f,url,opts={},ms=1500)=>f(url,{...opts,signal:AbortSignal.timeout(ms
 const configured=c=>snow(c.DISCORD_CUSTOMERS_CHANNEL_ID)&&!!c.DISCORD_BOT_TOKEN;
 export const isManualCustomerAction=i=>typeof i?.data?.custom_id==='string'&&i.data.custom_id.startsWith(PREFIX);
 export function buildCustomerPanel(){
- return {allowed_mentions:{parse:[]},embeds:[{author:{name:'Royal Crest Cleaning'},title:'Customer Management',description:'Add customers from referrals, phone calls, walk-ins or any other source. No lead is required. Open an individual customer card to schedule a cleaning or manage contact details.',color:0xD4AF37,footer:{text:MARKER}}],components:[{type:1,components:[{type:2,style:3,label:'Add Customer',custom_id:PREFIX+'new'}]}]};
+ return {allowed_mentions:{parse:[]},components:[{type:1,components:[{type:2,style:3,label:'Add Customer',custom_id:PREFIX+'new'}]}]};
+}
+function compactPanel(m){
+ return !m.content&&!m.embeds?.length&&!m.attachments?.length&&m.components?.length===1&&m.components[0].type===1&&m.components[0].components?.length===1&&m.components[0].components[0].type===2&&m.components[0].components[0].custom_id===PREFIX+'new';
 }
 function validPanel(m,c,botId){
- return snow(m?.id)&&m.channel_id===c.DISCORD_CUSTOMERS_CHANNEL_ID&&m.author?.id===botId&&m.author?.bot===true&&m.embeds?.some(e=>e.title==='Customer Management'&&e.footer?.text===MARKER)&&m.components?.some(r=>r.components?.some(b=>b.custom_id===PREFIX+'new'));
+ return snow(m?.id)&&m.channel_id===c.DISCORD_CUSTOMERS_CHANNEL_ID&&m.author?.id===botId&&m.author?.bot===true&&(compactPanel(m)||(m.embeds?.length===1&&m.embeds[0].title==='Customer Management'&&m.embeds[0].footer?.text===MARKER&&m.components?.some(r=>r.components?.some(b=>b.custom_id===PREFIX+'new'))));
 }
 export function manualCustomerPayload(fields,i,c,now){
  const limits={name:100,phone:50,email:100,zip:20,address:250};
@@ -56,44 +59,73 @@ export async function handleManualCustomer(i,c,f=fetch,now=Date.now(),authorized
  for(const row of i.data.components||[])for(const input of row.components||[])if(input.type===4&&['name','phone','email','zip','address'].includes(input.custom_id))fields[input.custom_id]=input.value;
  let payload;
  try{payload=manualCustomerPayload(fields,i,c,now)}catch(e){return privateReply(e.message)}
- if(i.message?.author&&i.message?.embeds?.length&&!validPanel(i.message,c,i.application_id))return privateReply('Open the authorized customer management panel.');
+ if(i.message?.author&&!validPanel(i.message,c,i.application_id))return privateReply('Open the authorized customer management panel.');
  // Defer first; verify the panel from the bot API before writing a card.
  const callback=API+'/interactions/'+i.id+'/'+encodeURIComponent(i.token)+'/callback';
  try{const ack=await call(f,callback,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:5,data:{flags:64}})});if(!ack.ok)return new Response(null,{status:202})}catch{return new Response(null,{status:202})}
  let content='Customer creation could not be confirmed. Check the customer channel before retrying.';
  try{
   const url=API+'/channels/'+channel+'/messages';
-  const r=await call(f,url+'/'+panelId,{headers:headers(c)},8000);
-  if(!r.ok)throw Error('Panel unavailable');
-  const panel=await r.json();
-  if(panel.id!==panelId||!validPanel(panel,c,i.application_id))throw Error('Panel invalid');
+  // The signed interaction can contain the original panel even if it has since moved.
+  if(!validPanel(i.message,c,i.application_id)){
+   const r=await call(f,url+'/'+panelId,{headers:headers(c)},8000);
+   if(!r.ok)throw Error('Panel unavailable');
+   const panel=await r.json();
+   if(panel.id!==panelId||!validPanel(panel,c,i.application_id))throw Error('Panel invalid');
+  }
   const posted=await call(f,url,{method:'POST',headers:headers(c),body:JSON.stringify(payload)},8000);
   if(!posted.ok)throw Error('Card creation failed');
   const card=await posted.json();
   if(!snow(card?.id)||card.channel_id!==channel||card.author?.id!==i.application_id)throw Error('Card unconfirmed');
   content='Customer added. [View customer card](https://discord.com/channels/'+i.guild_id+'/'+channel+'/'+card.id+').';
+  try{await moveCustomerPanel(c,f,i.application_id,card.id)}catch{content+=' The Add Customer button could not move; it can be refreshed using the setup command.'}
  }catch{}
  try{await call(f,API+'/webhooks/'+i.application_id+'/'+encodeURIComponent(i.token)+'/messages/@original',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({content,allowed_mentions:{parse:[]}})},8000)}catch{}
  return new Response(null,{status:202});
 }
+// Post the new control first; only then delete recognized older control messages.
+// Never edit/delete customer cards, even if a concurrent creation takes place.
+export async function moveCustomerPanel(c,f,botId,afterId=null){
+ if(!configured(c)||!snow(botId))throw Error('Invalid panel configuration');
+ const h=headers(c),base=API+'/channels/'+c.DISCORD_CUSTOMERS_CHANNEL_ID+'/messages';
+ const r=await call(f,base+'?limit=100',{headers:h},8000);
+ if(!r.ok)throw Error('Read customer channel');
+ const messages=await r.json();if(!Array.isArray(messages))throw Error('Read customer channel');
+ const sorted=messages.filter(m=>snow(m?.id)).sort((a,b)=>BigInt(a.id)>BigInt(b.id)?-1:BigInt(a.id)<BigInt(b.id)?1:0);
+ const panels=sorted.filter(m=>validPanel(m,c,botId));
+ let current=panels[0],reused=false;
+ if(current&&current.id===sorted[0]?.id&&(!afterId||BigInt(current.id)>BigInt(afterId))){
+  if(!compactPanel(current)){
+   const edit=await call(f,base+'/'+current.id,{method:'PATCH',headers:h,body:JSON.stringify({...buildCustomerPanel(),content:'',embeds:[]})},8000);
+   if(!edit.ok)throw Error('Compact panel update');
+   const m=await edit.json();
+   if(m.id!==current.id||!validPanel(m,c,botId)||!compactPanel(m))throw Error('Panel update unconfirmed');
+   current=m;
+  }
+  reused=true;
+ }else{
+  // Bind the nonce to the latest visible message, not the channel alone.
+  // A different new customer card must be able to move the panel immediately.
+  const anchor=sorted[0]?.id||afterId||c.DISCORD_CUSTOMERS_CHANNEL_ID;
+  const payload={...buildCustomerPanel(),nonce:'pan:'+anchor,enforce_nonce:true};
+  const p=await call(f,base,{method:'POST',headers:h,body:JSON.stringify(payload)},8000);
+  if(!p.ok)throw Error('Create panel');
+  current=await p.json();
+  if(!validPanel(current,c,botId)||!compactPanel(current)||(afterId&&BigInt(current.id)<=BigInt(afterId)))throw Error('Panel unconfirmed');
+ }
+ let cleanupFailed=0;
+ for(const old of panels){
+  if(BigInt(old.id)>=BigInt(current.id))continue;
+  try{const gone=await call(f,base+'/'+old.id,{method:'DELETE',headers:h},8000);if(!gone.ok&&gone.status!==404)cleanupFailed++}catch{cleanupFailed++}
+ }
+ return {ok:true,messageId:current.id,alreadyExists:reused,cleanupFailed};
+}
 export async function initializeCustomerPanel(c,f=fetch){
  if(!configured(c))return json({error:'Customer channel or bot credentials not configured'},503);
  try{
-  const h=headers(c),base=API+'/channels/'+c.DISCORD_CUSTOMERS_CHANNEL_ID+'/messages';
-  const botResponse=await call(f,API+'/users/@me',{headers:h},8000);
+  const botResponse=await call(f,API+'/users/@me',{headers:headers(c)},8000);
   if(!botResponse.ok)throw Error('Bot identity');
   const bot=await botResponse.json();if(!snow(bot?.id)||bot.bot!==true)throw Error('Bot identity');
-  // Scan recent messages for the existing panel. Pin the panel after setup.
-  const r=await call(f,base+'?limit=100',{headers:h},8000);
-  if(!r.ok)throw Error('Read customer channel');
-  const messages=await r.json();if(!Array.isArray(messages))throw Error('Read customer channel');
-  const old=messages.find(m=>validPanel(m,c,bot.id));
-  if(old)return json({ok:true,messageId:old.id,alreadyExists:true});
-  const payload={...buildCustomerPanel(),nonce:'rccpanel'+c.DISCORD_CUSTOMERS_CHANNEL_ID.slice(-15),enforce_nonce:true};
-  const p=await call(f,base,{method:'POST',headers:h,body:JSON.stringify(payload)},8000);
-  if(!p.ok)throw Error('Create panel');
-  const m=await p.json();
-  if(!validPanel(m,c,bot.id))throw Error('Panel unconfirmed');
-  return json({ok:true,messageId:m.id,alreadyExists:false});
+  return json(await moveCustomerPanel(c,f,bot.id));
  }catch{return json({error:'Could not initialize customer panel. Check bot access to the customer channel.'},502)}
 }
