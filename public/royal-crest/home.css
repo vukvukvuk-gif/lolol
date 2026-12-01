@@ -166,7 +166,6 @@
 .home-theme .header-actions .button{background:#226b70;border-color:#226b70}
 .home-theme .header-actions .button:hover{background:#18565b;border-color:#18565b}
 .home-theme .site-footer{background:#e0eeeb;color:#355b60;position:relative;isolation:isolate;overflow:hidden}
-.home-theme .site-footer:before{content:"";position:absolute;inset:0;background:url('/royal-crest/brand/wing-texture-teal.svg') right bottom/800px auto no-repeat;opacity:.09;z-index:-1;pointer-events:none}
 .crest-home{--primary:#226b70;--deep:#102b49;--night:#0b2136;--mint:#c1dfd9;--warm:#e8f3ef;--slate:#485e63;--hair:#d8e6e1}
 .crest-home .home-hero{background:#226b70}
 .home-hero:after{background:url('/royal-crest/brand/wing-texture.svg') right bottom/ min(82vw,1100px) auto no-repeat,linear-gradient(90deg,#164c51f5 0%,#205f63ed 31%,#226b7090 66%,#226b7020 100%);opacity:1}
@@ -279,3 +278,6 @@
     background:linear-gradient(90deg,#164c51f0 0%,#226b70b5 100%);
   }
 }
+
+/* Homepage footer: retain the subtle static gradient, without a wing pattern. */
+.home-theme .site-footer::before{content:none;background:none;animation:none;transform:none}
